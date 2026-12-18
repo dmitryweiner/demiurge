@@ -26,6 +26,15 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
   const sphere = (r: number) => keep(api.Manifold.sphere(r, 48));
   const cylinder = (r: number, h: number) => keep(api.Manifold.cylinder(h, r, r, 64, true));
   const gap = j.gap;
+  // A full-width relief slab can shear off painted material behind the plane.
+  // Leave the perimeter intact on brushed cuts and check its travel explicitly.
+  function rootRecess(depth: number, radius: number) {
+    if (!p.strokes?.length) return world(box(depth, p.width, p.height, depth / 2));
+    const bore = keep(cylinder(radius, depth + radius).rotate(0, 90, 0));
+    const center = (depth - radius) / 2;
+    const bounded = box(depth + radius, p.width, p.height, center);
+    return world(keep(keep(bore.translate(center, 0, 0)).intersect(bounded)));
+  }
   let fixed: Manifold, moving: Manifold;
   let fit: { outside: number; engagement: number; relief: number } | undefined;
   if (j.type === 'ball' && j.recessed) {
@@ -39,7 +48,7 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
     fixed = keep(housing.subtract(world(keep(sphere(inside).add(cone)))));
     // The short flared shoulder replaces the long exposed cylindrical stem.
     const start = rim + Math.max(1.1, p.gap);
-    const recess = world(box(start, p.width, p.height, start / 2));
+    const recess = rootRecess(start, outer + gap);
     let trimmed = keep(limb.subtract(recess));
     const volume = trimmed.volume();
     // The edge must clear the fixed face when swung toward it. At radius r the
@@ -84,7 +93,7 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
       relief: Math.max(0, volume - trimmed.volume()),
     };
   } else {
-    const recess = world(box(2.1, p.width, p.height, 1.05));
+    const recess = rootRecess(2.1, j.type === 'ball' ? 3.1 + 2 * gap : 2.9 + gap);
     const trimmed = keep(limb.subtract(recess));
     if (j.type === 'ball') {
       const radius = 2,

@@ -1,4 +1,5 @@
 import { articulate } from './joint';
+import { applyBrush, cutRims } from './brush';
 import { Euler, Vector3 } from 'three';
 import type { Manifold } from 'manifold-3d';
 import { CsgScope, fromManifold, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
@@ -57,11 +58,16 @@ export function evaluateCut(api: CsgApi, source: Manifold, p: Plane, save: false
 export function evaluateCut(api: CsgApi, source: Manifold, p: Plane, save: boolean | 'limb', j?: Joint): Preview | ArrayBuffer {
   const scope = new CsgScope();
   try {
-    const { sorted, cut, removed } = separate(api, scope, source, p);
+    const { sorted, cut, removed, tools } = separate(api, scope, source, p);
     const assembly = j ? articulate(api, scope, p, j, sorted) : undefined;
     if (save === 'limb' && !assembly) throw new Error('Preview a joint before exporting a limb.');
     const result = save === 'limb' && assembly ? assembly.limbTest() : assembly ? scope.keep(api.Manifold.compose(assembly.parts)) : cut;
-    if (!save) return { ...preview(result, assembly?.parts ?? sorted, removed), joint: assembly?.info };
+    if (!save)
+      return {
+        ...preview(result, assembly?.parts ?? sorted, removed),
+        joint: assembly?.info,
+        rims: assembly ? undefined : cutRims(cut, tools),
+      };
     if (assembly?.info.blocked.length) throw new Error('Reduce the travel before exporting.');
     return writeSolid(result, j ? j.type + ' joint' : 'test cut');
   } finally {
@@ -90,6 +96,7 @@ export function coupon(api: CsgApi, type: Joint['type'], gap: number, recessed =
 }
 export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plane) {
   const slab = scope.keep(api.Manifold.cube([p.gap, p.width, p.height], true));
+  const tools = new Set([slab.originalID()]);
   const rotated = scope.keep(slab.rotate(0, p.tilt, p.turn));
   const tool = scope.keep(rotated.translate([p.x, p.y, p.z]));
   const cut = scope.keep(source.subtract(tool));
@@ -101,8 +108,14 @@ export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plan
   if (pieces.length !== 2 || pieces.some((part) => part.volume() <= 0))
     throw new Error('Expected two solid parts. Resize the plane to avoid extra fragments.');
   const sorted = p.mark ? markedParts(api, scope, pieces, p, p.mark) : pieces.toSorted((a, b) => b.volume() - a.volume());
-
-  return { sorted, cut, removed };
+  if (p.strokes?.length) {
+    const refined = applyBrush(api, scope, source, sorted, p.gap, p.strokes, tools);
+    if (p.mark && markedParts(api, scope, refined, p, p.mark)[1] !== refined[1])
+      throw new Error('Brush would move the marked point to the fixed part. Move the mark or adjust the stroke.');
+    const combined = scope.keep(api.Manifold.compose(refined));
+    return { sorted: refined, cut: combined, removed: source.volume() - combined.volume(), tools };
+  }
+  return { sorted, cut, removed, tools };
 }
 
 /** Match the display pick to exactly one surviving surface, in fixed / moving order. */

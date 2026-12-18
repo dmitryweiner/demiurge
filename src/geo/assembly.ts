@@ -3,6 +3,7 @@ import { Box3, Vector3 } from 'three';
 import { CsgScope, type CsgApi } from 'maker-kit/csg/manifold';
 import type { Mount, Plane, Preview } from '../worker/protocol';
 import { preview, separate, writeSolid } from './cut';
+import { cutRims } from './brush';
 import { articulate, blockedDirections, limbSample } from './joint';
 import { pivotFrame, pose } from './motion';
 
@@ -137,9 +138,9 @@ export class Assembly {
     this.prepare(mounts);
     const scope = new CsgScope();
     try {
-      const { cut, sorted, removed } = separate(this.api, scope, this.fixed, plane);
+      const { cut, sorted, removed, tools } = separate(this.api, scope, this.fixed, plane);
       const bodies = [...sorted, ...this.parts.map((p) => p.body)];
-      return preview(scope.keep(this.api.Manifold.compose([cut, ...bodies.slice(2)])), bodies, removed);
+      return { ...preview(scope.keep(this.api.Manifold.compose([cut, ...bodies.slice(2)])), bodies, removed), rims: cutRims(cut, tools) };
     } finally {
       scope.dispose();
     }

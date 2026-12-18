@@ -26,6 +26,7 @@ p {
 #result {
   margin-block: 10px;
 }
+#brushError,
 #result.warning {
   color: var(--warn);
 }
@@ -104,9 +105,27 @@ summary {
 #mark {
   flex: 1;
 }
+#brush {
+  border-top: 1px solid var(--line);
+  padding-block: 10px 4px;
+  margin-top: 10px;
+}
+#brush button {
+  flex: 1 0 auto;
+}
+#strokeCount {
+  color: var(--muted);
+  font-weight: normal;
+  text-transform: none;
+}
+#brushModes [aria-pressed='true'],
 #mark[aria-pressed='true'] {
   border-color: var(--accent-strong);
   color: var(--accent-strong);
+}
+#brushModes #removePatch[aria-pressed='true'] {
+  color: #ff926e;
+  border-color: currentColor;
 }
 #canvas.marking {
   cursor: crosshair;

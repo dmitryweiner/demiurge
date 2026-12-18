@@ -3,8 +3,14 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxMesh } from 'maker-kit/3d/mesh';
 import { createViewer } from 'maker-kit/3d/viewer';
 import type { Plane, Preview } from './worker/protocol';
+import { brushGesture, type Paint } from './brush-gesture';
 
-export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vector3, index: number) => void) {
+export function assemblyView(
+  canvas: HTMLCanvasElement,
+  place: (point: THREE.Vector3, index: number) => void,
+  paint: Paint,
+  warn: (message: string) => void,
+) {
   const viewer = createViewer(canvas);
   if (!viewer) return null;
   const solid = new THREE.MeshStandardMaterial({ color: 0xc6d3de, roughness: 0.65 });
@@ -13,6 +19,9 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
   const hidden = new THREE.MeshBasicMaterial({ visible: false });
   const parts = new THREE.Group();
   viewer.model.add(parts);
+  const rims = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffad51 }));
+  rims.visible = false;
+  viewer.model.add(rims);
   const tool = new THREE.Mesh(
     new THREE.BoxGeometry(),
     new THREE.MeshBasicMaterial({ color: 0xffa34e, transparent: true, opacity: 0.22, depthWrite: false, depthTest: false }),
@@ -44,13 +53,8 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
   viewer.onFrame((next) => {
     camera = next;
   });
-  let start: THREE.Vector2 | undefined;
-  canvas.addEventListener('pointerdown', (e) => {
-    start = e.button === 0 ? new THREE.Vector2(e.clientX, e.clientY) : undefined;
-  });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!camera || !start || start.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
-    start = undefined;
+  function pick(e: PointerEvent) {
+    if (!camera || !viewer) return undefined;
     const rect = canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
@@ -64,7 +68,19 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
           h.object instanceof THREE.Mesh &&
           (h.object.material === solid || h.object.material === accent || h.object.material === secondary),
       );
-    if (hit && hit.object.visible) place(viewer.model.worldToLocal(hit.point), parts.children.indexOf(hit.object) - 1);
+    if (hit && hit.object.visible) return { point: viewer.model.worldToLocal(hit.point), index: parts.children.indexOf(hit.object) - 1 };
+    return undefined;
+  }
+  const brush = brushGesture(canvas, viewer, pick, paint, warn);
+  let start: THREE.Vector2 | undefined;
+  canvas.addEventListener('pointerdown', (e) => {
+    start = e.button === 0 ? new THREE.Vector2(e.clientX, e.clientY) : undefined;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!start || start.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+    start = undefined;
+    const hit = pick(e);
+    if (hit) place(hit.point, hit.index);
   });
   let full: Preview['bounds'];
   function fit(region: Preview['bounds']) {
@@ -80,6 +96,7 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
   }
   return {
     viewer,
+    brush,
     focus(point?: { x: number; y: number; z: number }) {
       if (!point) fit(full);
       else {
@@ -89,6 +106,10 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
       viewer.camera('iso');
     },
     draw(data: Preview, swap = false) {
+      rims.geometry.dispose();
+      rims.geometry = new THREE.BufferGeometry();
+      rims.visible = !!data.rims?.length;
+      if (data.rims) rims.geometry.setAttribute('position', new THREE.BufferAttribute(data.rims, 3));
       for (const part of parts.children) if (part instanceof THREE.Mesh) part.geometry.dispose();
       parts.clear();
       full = data.bounds;

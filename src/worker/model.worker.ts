@@ -52,6 +52,8 @@ serveJobs<Job, Preview | ArrayBuffer>({
             : evaluateCut(api, body, job.plane, false, job.joint);
     if (job.kind === 'open' && mounts.length) result.restored = assembly.build(mounts, report);
     const meshes = [...result.parts, ...(result.restored?.parts ?? [])];
-    return { result, transfer: meshes.flatMap((m) => [m.indices.buffer, m.positions.buffer, m.normals.buffer]) };
+    const transfer = meshes.flatMap((m) => [m.indices.buffer, m.positions.buffer, m.normals.buffer]);
+    if (result.rims) transfer.push(result.rims.buffer);
+    return { result, transfer };
   },
 });

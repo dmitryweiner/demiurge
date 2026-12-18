@@ -18,6 +18,7 @@ import { pivotFrame, pose } from './geo/motion';
 import { History } from 'maker-kit/core/history';
 import { mirror, type Mount, type Joint, type Job, type Plane, type Preview } from './worker/protocol';
 import { assemblyView } from './view';
+import { brushControls } from './brush-controls';
 import { registerServiceWorker } from './pwa';
 
 const client = new WorkerClient<Job, Preview | ArrayBuffer>(
@@ -58,23 +59,48 @@ let focused = false;
 let dirty = false;
 let limit = 100;
 const rounded = (v: number) => Math.round(v * 10) / 10;
-const view = assemblyView(el('canvas', HTMLCanvasElement), (point, index) => {
-  if (selected >= 0) {
-    if (!busy && !dirty && index >= 0) selectPart(index);
-    return;
-  }
-  if (busy || !source || split) return;
-  if (index >= 0) {
-    note('Choose a surface on the fixed body. Existing moving parts cannot be cut.', true);
-    return;
-  }
-  if (marking) {
-    marking = false;
-    joint = { ...joint, swap: false };
-    edit({ ...plane, mark: point.toArray() });
-    note('Moving point marked. Test the cut to check the selected side.');
-  } else edit({ ...plane, x: rounded(point.x), y: rounded(point.y), z: rounded(point.z) });
-});
+function brushWarning(message: string) {
+  note(message, true);
+  text('brushError').textContent = message;
+  text('brushError').hidden = false;
+}
+const brush = brushControls(
+  sync,
+  async (strokes) => {
+    if (busy || selected >= 0) return false;
+    const next = { ...plane };
+    if (strokes.length) next.strokes = strokes;
+    else delete next.strokes;
+    if (split) return run('cut', source?.file, undefined, source?.scale, next);
+    edit(next);
+    return true;
+  },
+  brushWarning,
+);
+const view = assemblyView(
+  el('canvas', HTMLCanvasElement),
+  (point, index) => {
+    if (selected >= 0) {
+      if (!busy && !dirty && index >= 0) selectPart(index);
+      return;
+    }
+    if (busy || !source || split) return;
+    if (index >= 0) {
+      note('Choose a surface on the fixed body. Existing moving parts cannot be cut.', true);
+      return;
+    }
+    if (marking) {
+      marking = false;
+      joint = { ...joint, swap: false };
+      edit({ ...plane, mark: point.toArray() });
+      note('Moving point marked. Test the cut to check the selected side.');
+    } else edit({ ...plane, x: rounded(point.x), y: rounded(point.y), z: rounded(point.z) });
+  },
+  (mode, radius, points) => {
+    if (split && !busy) brush.paint(joint.swap, mode, radius, points);
+  },
+  brushWarning,
+);
 for (const preset of ['iso', 'top', 'front', 'side', 'bottom'] as const)
   button(preset).addEventListener('click', () => view?.viewer.camera(preset));
 setupSheet({
@@ -88,7 +114,7 @@ setupSheet({
 const words = { ...kitEn, mm: 'mm', degrees: '°' };
 type Unit = 'mm' | 'degrees';
 function range(
-  key: Exclude<keyof Plane, 'mark'>,
+  key: Exclude<keyof Plane, 'mark' | 'strokes'>,
   label: string,
   min: number | (() => number),
   max: number | (() => number),
@@ -161,6 +187,7 @@ function alignedJoint(j: Joint): Joint {
   return next;
 }
 function startCut(next: Plane, settings = defaultJoint) {
+  brush.reset();
   marking = false;
   placed = false;
   plane = next;
@@ -168,6 +195,7 @@ function startCut(next: Plane, settings = defaultJoint) {
 }
 function editMount(index: number, model: Preview) {
   const step = edits.state[index]!;
+  brush.reset(step.plane.strokes);
   recut = { index, model };
   selected = -1;
   placed = true;
@@ -244,7 +272,9 @@ function sync() {
   button('mark').textContent = marking ? 'Cancel marking' : plane.mark ? 'Move mark' : 'Mark moving part';
   button('clearMark').hidden = !plane.mark;
   button('clearMark').disabled = busy;
-  text('canvas').classList.toggle('marking', marking);
+  const { mode, radius } = brush.sync(!editing && !!view, !!split, busy);
+  view?.brush(mode, radius);
+  text('canvas').classList.toggle('marking', marking || mode !== 'orbit');
   text('cutHint').hidden = marking || !!split;
   text('markHint').textContent = marking
     ? 'Click the part that should move, away from the orange box.'
@@ -303,6 +333,7 @@ function sync() {
   view?.position(plane, !!source && !split && !editing, !editing);
 }
 function note(message: string, warn = false) {
+  text('brushError').hidden = true;
   text('result').textContent = message;
   text('result').classList.toggle('warning', warn);
 }
@@ -339,6 +370,7 @@ async function run(
   file: File | null = source?.file ?? null,
   update?: { steps: Mount[]; index: number; travel?: boolean; prepareCut?: boolean },
   scale = kind === 'open' ? 1 : (source?.scale ?? 1),
+  proposal?: Plane,
 ) {
   if (busy) return false;
   stopPlayback();
@@ -359,7 +391,7 @@ async function run(
             kind,
             file,
             id,
-            plane,
+            plane: proposal ?? plane,
             joint: design,
             scale,
             mounts: update?.steps ?? (kind === 'open' ? [] : kind === 'cut' && recut ? edits.state.slice(0, recut.index) : edits.state),
@@ -398,7 +430,7 @@ async function run(
     } else {
       isolated = false;
       focused = false;
-      dirty = false;
+      if (!proposal) dirty = false;
       built = data.joint;
       el('cutDetails', HTMLDetailsElement).open = kind === 'open';
       if (kind === 'open') {
@@ -420,6 +452,7 @@ async function run(
         button('preset').hidden = file?.name.toLowerCase() !== 'scarab2.stl' || data.triangles !== 2180630;
         note('STL units are interpreted as millimetres.');
       } else {
+        if (proposal) plane = proposal;
         split = data;
         note('Cut separated a part. Removed ' + data.removed.toFixed(2) + ' mm³. Preview the joint to attach it.');
       }
@@ -436,7 +469,9 @@ async function run(
     return true;
   } catch (error) {
     if (current !== revision) return false;
-    note(error instanceof Error ? error.message : 'Could not process the model.', true);
+    const message = error instanceof Error ? error.message : 'Could not process the model.';
+    if (proposal) brushWarning(message);
+    else note(message, true);
     text('status').textContent = 'Operation failed';
     return false;
   } finally {
@@ -445,6 +480,7 @@ async function run(
       sync();
       if (kind === 'assembly' && selected >= 0 && built && !text('result').classList.contains('warning'))
         text('assembly').scrollIntoView({ block: 'start' });
+      else if (kind === 'cut' && split && view) text('brush').scrollIntoView({ block: 'nearest' });
       else if (kind === 'cut' || (kind === 'assembly' && !update?.prepareCut)) text('actions').scrollIntoView({ block: 'nearest' });
     }
   }
@@ -539,6 +575,7 @@ button('add').addEventListener('click', () => {
   if (!assembly) return;
   const next = mirror({ plane, joint });
   delete next.plane.mark;
+  delete next.plane.strokes;
   selected = -1;
   view?.draw(assembly);
   startCut(next.plane, joint);

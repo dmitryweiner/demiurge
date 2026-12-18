@@ -17,6 +17,19 @@ Choose **Example**, switch to **Top** and set cut X to 3 mm. Keep Y and Z at 0 m
 
 Large meshes use a simplified view. The worker looks for a single surviving surface within approximately 0.10 mm of the picked point. A point inside the cutting box is removed. A point within 0.10 mm of the box or close to both parts is ambiguous. If the worker cannot match the point, choose **Move mark** and pick a broad surface farther from the cut and nearby parts. A failed mark never falls back to volume. A mark selects a whole connected part and cannot remove a bridge.
 
+## Refine the boundary with Brush
+
+1. Choose **Example**, **Top**, then **Test cut**. Zoom into the bridge. The orange lines follow both rims of the cut. Brush becomes available when a bounded cut has separated exactly two solids.
+2. Choose **Add** and set **Radius** to 1.5 mm. On the upper half of the bridge drag a short stroke from blue across the orange edge onto grey. Release to rebuild. The blue part now extends into the grey side. A click near the edge makes one round dab.
+3. Choose **Remove** and click just inside the blue part near the lower half of the edge. Grey now extends into blue. Use **Orbit** to inspect the underside and both rims. **Undo stroke**, **Redo** and **Clear all** edit the brush history independently of assembly history. Clearing the strokes is reversible.
+4. Try **Ball**, **Recess socket**, 0.30 mm clearance and ±2° travel. **Preview joint** checks and accepts the whole edit. **Edit cut** brings back the strokes for further corrections. A new cut from **Add joint** starts without strokes.
+
+The translucent cursor shows a spherical brush with a radius of 0.5–10 mm. A stroke can contain up to 48 sampled points. Use several short strokes for a long edge, up to 64 strokes per cut. Each stroke must reach both parts. The worker transfers original material inside the brush and clears the opposite part by approximately **Cut gap**. It redraws the full-resolution boundary after each successful stroke. Large models can take several seconds because the worker replays the strokes in order.
+
+The brush can reach through thin walls. Use a small radius near other features and inspect the result from both sides. The worker rejects strokes that touch disconnected regions of the original body, leave extra fragments or invalidate a moving point. A rejected stroke leaves the last successful split available. Zoom in, move more slowly or try a smaller radius. If a stroke misses the other part, move closer to the rim or increase the radius.
+
+Strokes stay at their model coordinates when you adjust the plane. **Test cut** replays them against the new split. If a stroke no longer fits, undo it or clear the strokes and paint again. Use a moving point to keep the same body selected across volume changes. **Swap parts** exchanges the roles of the two finished shapes.
+
 ## Scarab example
 
 Open the original `scarab2.stl`, choose **Enlarge · 2×**, then **Use scarab leg example** under **Cut plane**. Choose **Test cut** to reveal the joint controls. The preset aligns the socket with the root. The table below gives the original 1× values. At 2× the coordinates and box dimensions double. Angles and cut gap stay fixed. This is a stored example for the supplied file. It does not detect legs in other models.
@@ -35,7 +48,7 @@ Reopen **Cut plane** to adjust a draft. The position and orientation follow the 
 
 For an accepted joint choose **Edit cut**. This keeps its mount and axes even if they originally followed the plane. Run **Test cut**, then **Preview joint** to check and accept the change. If the mount no longer fits, adjust **Placement**, align it with the new cut or **Discard edits** to recover the previous assembly. **Reset cut** starts a fresh draft with the default plane and no mark. **Reset assembly** removes all joints in one undoable step.
 
-The builder trims the root and adds the mating geometry described in the [printing guide](print-in-place.md). The removed volume after Test cut covers the cutting box only. Joint relief removes additional material. If a connection breaks into loose pieces, move the centre deeper into the root or turn the plane to follow the limb. A clearance failure can also indicate that the surrounding surfaces are too close.
+The builder trims the root and adds the mating geometry described in the [printing guide](print-in-place.md). The removed volume after **Test cut** covers the box and brush corrections. Joint relief removes additional material. On brushed cuts the builder limits the initial trim to the hardware region to preserve the painted perimeter. A protrusion can restrict travel. Keep the cut centre clear, reduce travel or undo the stroke if validation fails. **Swing relief** can trim the painted edge. Inspect the finished joint before export.
 
 The worker checks separation at rest and samples half and full travel in eight swing directions for a ball or both directions for a hinge. A distance below 0.01 mm at a sampled pose rejects the proposed joint. Reduce travel or adjust placement. Angle and Direction move the display between samples without a new collision calculation. Unchecked positions can still collide. **Travel ±** sets a symmetric preview range from ±1° to ±45°. No physical end stops are generated.
 

@@ -67,6 +67,22 @@
             <button class="btn" id="clearMark" hidden>Clear mark</button>
           </div>
           <p id="markHint" role="status"></p>
+          <div id="brush" hidden>
+            <h2>Brush <span id="strokeCount"></span></h2>
+            <div class="actions" id="brushModes" role="group" aria-label="Brush mode">
+              <button class="btn" id="orbit">Orbit</button>
+              <button class="btn" id="addPatch">Add</button>
+              <button class="btn" id="removePatch">Remove</button>
+            </div>
+            <div id="brushSize"></div>
+            <p id="brushHint" role="status"></p>
+            <p id="brushError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="btn" id="undoStroke">Undo stroke</button>
+              <button class="btn" id="redoStroke">Redo</button>
+              <button class="btn" id="clearStrokes">Clear all</button>
+            </div>
+          </div>
           <details id="cutDetails" open>
             <summary>Cut plane</summary>
             <p id="cutHint">Click the model to place the plane. Drag to orbit.</p>

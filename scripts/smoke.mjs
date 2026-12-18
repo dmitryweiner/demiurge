@@ -159,10 +159,78 @@ await app.run(async () => {
     check((await page.locator('#active option').count()) === 2, 'Recut replaced the wrong joint');
     await context.close();
   });
+  await app.step('Brush the split, undo and replay strokes, then reopen a brushed joint', async () => {
+    const { page, context } = await app.open();
+    await ready(page);
+    await page.click('#top');
+    await page.click('#cut');
+    await separated(page);
+    const base = await download(page, '#export');
+    const canvas = await page.locator('#canvas').boundingBox();
+    const x = canvas.x + canvas.width / 2,
+      y = canvas.y + canvas.height / 2;
+    const strokes = async (count) => {
+      await page.waitForFunction(
+        (n) => document.querySelector('#strokeCount').textContent.includes('· ' + n + ' ') || document.querySelector('#result.warning'),
+        count,
+      );
+      check((await page.textContent('#strokeCount')).includes('· ' + count + ' '), await page.textContent('#result'));
+    };
+    await page.click('#addPatch');
+    await setNumber(page, 'brush_radius', 1.5);
+    await page.mouse.move(x - 4, y - 12);
+    await page.mouse.down();
+    await page.mouse.move(x + 4, y - 12, { steps: 4 });
+    await page.mouse.up();
+    await strokes(1);
+    await page.click('#removePatch');
+    await page.mouse.click(x + 3, y + 12);
+    await strokes(2);
+    await page.mouse.move(x + 60, y);
+    await page.mouse.click(x + 60, y);
+    await page.waitForSelector('#result.warning');
+    check((await page.textContent('#result')).includes('both parts'), await page.textContent('#result'));
+    check((await page.textContent('#strokeCount')).includes('2 strokes'), 'Invalid stroke committed');
+    await page.click('#undoStroke');
+    await page.waitForSelector('#redoStroke:enabled');
+    await strokes(1);
+    await page.click('#redoStroke');
+    await strokes(2);
+    const refined = await download(page, '#export');
+    check(binaryStl(refined.bytes).triangles > binaryStl(base.bytes).triangles, 'Missing brushed boundary in STL');
+    await page.click('#clearStrokes');
+    await strokes(0);
+    await page.click('#undoStroke');
+    await strokes(2);
+    await page.click('#orbit');
+    if (flags.has('shots')) await page.screenshot({ path: 'shots/brush.png' });
+    await setNumber(page, 'joint_range', 2);
+    await page.click('#build');
+    await page.waitForSelector('#playback:visible, #result.warning');
+    check(await page.isVisible('#playback'), await page.textContent('#result'));
+    const project = await download(page, '#save');
+    await page.click('#sample');
+    await ready(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#load');
+    await (await chooser).setFiles({ name: 'brushed.demiurge', mimeType: 'application/octet-stream', buffer: project.bytes });
+    await page.click('#recut');
+    await strokes(2);
+    await page.click('#undoStroke');
+    await strokes(1);
+    await page.click('#cut');
+    await page.waitForSelector('#build:visible');
+    await context.close();
+  });
   await app.step('Phone controls', async () => {
     const { page, context } = await app.open({ viewport: VIEWPORTS.phone });
     await ready(page);
     check((await horizontalOverflow(page)) === 0, 'Page overflow');
+    await page.click('#cut');
+    await separated(page);
+    await page.click('#addPatch');
+    check((await horizontalOverflow(page)) === 0, 'Brush controls overflow');
+    await page.click('#orbit');
     await page.click('#sheetClose');
     await page.click('#sheetOpen');
     await context.close();
@@ -170,8 +238,14 @@ await app.run(async () => {
   if (preview)
     await app.step('Offline geometry worker', async () => {
       const { context, page } = await offline(app, { ready });
+      await page.click('#top');
       await page.click('#cut');
       await separated(page);
+      await page.click('#addPatch');
+      const canvas = page.locator('#canvas');
+      await canvas.click({ position: await canvas.evaluate((e) => ({ x: e.clientWidth / 2 - 3, y: e.clientHeight / 2 - 14 })) });
+      await page.waitForSelector('#undoStroke:enabled, #result.warning');
+      check(await page.isEnabled('#undoStroke'), await page.textContent('#result'));
       await context.close();
     });
   if (flags.has('six'))

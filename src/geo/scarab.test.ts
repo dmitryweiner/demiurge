@@ -24,8 +24,13 @@ it.runIf(process.env.SCARAB === '1')(
         centre.divideScalar(3);
         if (centre.distanceToSquared(target) < mark.distanceToSquared(target)) mark.copy(centre);
       }
-      const cut = evaluateCut(api, source, { ...scarabPlane(1), mark: mark.toArray() }, false);
+      const plane = { ...scarabPlane(1), mark: mark.toArray() };
+      const cut = evaluateCut(api, source, plane, false);
       expect(cut.parts[1]!.indices.length).toBeLessThan(cut.parts[0]!.indices.length);
+      const edge = new Vector3().fromArray(cut.rims!);
+      const brushed = evaluateCut(api, source, { ...plane, strokes: [{ grow: 1, radius: 0.8, points: [edge.toArray()] }] }, false);
+      expect(brushed.removed).not.toBeCloseTo(cut.removed, 3);
+      expect(brushed.parts).toHaveLength(2);
     } finally {
       source.delete();
     }

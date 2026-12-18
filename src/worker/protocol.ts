@@ -1,7 +1,15 @@
 import type { SurfaceMesh } from 'maker-kit/3d/mesh';
 export type Mark = [number, number, number];
+export interface Stroke {
+  /** Index in the initial split, before the optional manual swap. */
+  grow: 0 | 1;
+  radius: number;
+  points: Mark[];
+}
+export const brushLimits = { min: 0.5, max: 10, points: 48, strokes: 64 };
 export interface Plane {
   mark?: Mark;
+  strokes?: Stroke[];
   x: number;
   y: number;
   z: number;
@@ -32,11 +40,13 @@ const reflect = (turn: number) => (turn >= 0 ? 180 : -180) - turn;
 export function mirror({ plane, joint }: Mount): Mount {
   const cut = { ...plane, x: -plane.x, turn: reflect(plane.turn) };
   if (plane.mark) cut.mark = [-plane.mark[0], plane.mark[1], plane.mark[2]];
+  if (plane.strokes) cut.strokes = plane.strokes.map((s) => ({ ...s, points: s.points.map(([x, y, z]) => [-x, y, z]) }));
   const mount = { ...joint, x: -joint.x, roll: joint.roll === 0 ? 0 : -joint.roll };
   if (joint.axis) mount.axis = { ...joint.axis, turn: reflect(joint.axis.turn) };
   return { plane: cut, joint: mount };
 }
 export interface Preview {
+  rims?: Float32Array;
   restored?: Preview;
   joints?: NonNullable<Preview['joint']>[];
 
@@ -128,9 +138,30 @@ function isJoint(j: unknown): j is Joint {
     j.range > 45
   );
 }
+function isMark(point: unknown): point is Mark {
+  return Array.isArray(point) && point.length === 3 && point.every(Number.isFinite);
+}
+function isStroke(s: unknown): s is Stroke {
+  return (
+    !!s &&
+    typeof s === 'object' &&
+    'grow' in s &&
+    (s.grow === 0 || s.grow === 1) &&
+    'radius' in s &&
+    typeof s.radius === 'number' &&
+    s.radius >= brushLimits.min &&
+    s.radius <= brushLimits.max &&
+    'points' in s &&
+    Array.isArray(s.points) &&
+    s.points.length > 0 &&
+    s.points.length <= brushLimits.points &&
+    s.points.every(isMark)
+  );
+}
 function isPlane(p: unknown): p is Plane {
   if (!p || typeof p !== 'object') return false;
-  if ('mark' in p && (!Array.isArray(p.mark) || p.mark.length !== 3 || !p.mark.every(Number.isFinite))) return false;
+  if ('mark' in p && !isMark(p.mark)) return false;
+  if ('strokes' in p && (!Array.isArray(p.strokes) || p.strokes.length > brushLimits.strokes || !p.strokes.every(isStroke))) return false;
   return (
     ['x', 'y', 'z', 'width', 'height', 'gap', 'tilt', 'turn'].every((k) => Number.isFinite(Reflect.get(p, k))) &&
     ['width', 'height', 'gap'].every((k) => Number(Reflect.get(p, k)) > 0)

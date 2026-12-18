@@ -1,7 +1,7 @@
 import { decodeProjectFile, encodeProjectFile } from 'maker-kit/core/projectFile';
 import { isMount, type Mount } from './worker/protocol';
 
-const format = { app: 'demiurge', version: 2 };
+const format = { app: 'demiurge', version: 3 };
 const maxHeader = 4 * 1024 * 1024;
 interface Metadata {
   mounts: Mount[];
@@ -28,7 +28,13 @@ function sanitize(value: unknown): Metadata {
 
 /** A length-prefixed kit project followed by the unmodified source file. */
 export function pack(file: File | null, scale: number, mounts: Mount[]) {
-  const json = encodeProjectFile({ ...format, name: file?.name ?? 'Example link', state: { scale, mounts, size: file?.size ?? 0 } });
+  const version = mounts.some((m) => m.plane.strokes?.length) ? 3 : 2;
+  const json = encodeProjectFile({
+    ...format,
+    version,
+    name: file?.name ?? 'Example link',
+    state: { scale, mounts, size: file?.size ?? 0 },
+  });
   const header = new TextEncoder().encode(json);
   if (header.length > maxHeader) throw new Error('Project settings exceed 4 MiB.');
   const length = new ArrayBuffer(4);

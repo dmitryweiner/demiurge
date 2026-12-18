@@ -7,7 +7,7 @@ Demiurge adds independent print-in-place ball joints and hinges to a closed STL.
 Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. The built-in link works without a file. For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. Use **Open project** to resume a saved .demiurge assembly.
 
 - [Multiple joints, the six-leg scarab and saved projects](docs/assembly.md)
-- [Marking a moving part, editing its cut and inspecting motion](docs/articulation.md)
+- [Marking a moving part, refining the cut with Brush and inspecting motion](docs/articulation.md)
 - [Calibrating the print-in-place joint](docs/print-in-place.md)
 - [Large model test and limitations](docs/performance.md)
 
@@ -23,12 +23,12 @@ Run `npm run check` for type checking, lint, formatting and unit tests. Install 
 
 The standard suite uses small fixtures. For large-model checks, place the original `scarab2.stl` at the repository root. Run the following separately to limit peak memory. Omit `--shots` if screenshots are unnecessary.
 
-| Command                                            | Coverage                                                                                   |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Simplified surface mark, ball and hinge at 1× and recessed front-leg samples at both sizes |
-| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                          |
-| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×    |
-| `npm run smoke -- --preview --scarab --shots`      | Cancel and retry, surface pick, resize to 2×, first leg, socket sample and mirrored pair   |
-| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                     |
+| Command                                            | Coverage                                                                                 |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Mark, brush, ball and hinge at 1× and recessed front-leg samples at both sizes           |
+| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                        |
+| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×  |
+| `npm run smoke -- --preview --scarab --shots`      | Cancel and retry, surface pick, resize to 2×, first leg, socket sample and mirrored pair |
+| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                   |
 
 The large-file tests normally leave the existing print files untouched. See [local samples and regeneration](docs/print-in-place.md#local-samples-and-regeneration).
