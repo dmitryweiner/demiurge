@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { initCSG, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
+import { CsgScope, initCSG, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
 import { boxMesh } from 'maker-kit/3d/mesh';
 import { encodeSTL, parseSTL } from 'maker-kit/3d/stl';
-import { coupon, openBody, evaluateCut } from './cut';
+import { coupon, openBody, evaluateCut, separate } from './cut';
 import { isJob } from '../worker/protocol';
 
 let api: CsgApi;
@@ -59,9 +59,39 @@ describe('bounded cut', () => {
       source.delete();
     }
   });
+  it('accepts a proxy pick, rejects missing and ambiguous marks and checks the rotated cut volume', () => {
+    const source = openBody(api, data);
+    try {
+      const cut = { ...plane, turn: 90, width: 26, gap: 0.05 };
+      expect(evaluateCut(api, source, { ...cut, mark: [0, 4, 8.07] }, false).parts).toHaveLength(2);
+      expect(() => evaluateCut(api, source, { ...cut, mark: [0, 4, 10] }, true)).toThrow(/off the remaining surface/);
+      expect(() => evaluateCut(api, source, { ...cut, mark: [0, 0.04, 8] }, false)).toThrow(/Ambiguous/);
+      expect(() => evaluateCut(api, source, { ...cut, mark: [0, 0, 8] }, false)).toThrow(/removes/);
+      for (const mark of [null, [0, 2], [0, 1, NaN], [0, '1', 2]])
+        expect(isJob({ kind: 'cut', file: null, id: 1, plane: { ...plane, mark } })).toBe(false);
+    } finally {
+      source.delete();
+    }
+  });
   it('rejects open surfaces', () => {
     const mesh = parseSTL(data);
     expect(() => openBody(api, encodeSTL({ ...mesh, indices: mesh.indices.slice(3) }))).toThrow(/closed/);
+  });
+  it('follows a folded arm across the plane and rejects a pick near both tips away from the box', () => {
+    const scope = new CsgScope();
+    try {
+      const bar = (x: number, y: number, w: number, h: number) =>
+        scope.keep(scope.keep(api.Manifold.cube([w, h, 2], true)).translate(x, y, 0));
+      const source = scope.keep(
+        api.Manifold.union([bar(0, 0, 30, 2), bar(14, 5, 2, 10), bar(-14, 5, 2, 10), bar(5, 10, 20, 2), bar(-10.04, 10, 9.92, 2)]),
+      );
+      const cut = { ...plane, x: 0, z: 0, width: 4 };
+      const { sorted } = separate(api, scope, source, { ...cut, mark: [-3, 10, 1] });
+      expect(sorted[1]!.boundingBox().max[0]).toBe(15);
+      expect(() => separate(api, scope, source, { ...cut, mark: [-5, 10, 1] })).toThrow(/Ambiguous/);
+    } finally {
+      scope.dispose();
+    }
   });
 });
 

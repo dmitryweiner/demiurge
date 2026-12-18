@@ -1,10 +1,11 @@
 import { articulate } from './joint';
+import { Euler, Vector3 } from 'three';
 import type { Manifold } from 'manifold-3d';
 import { CsgScope, fromManifold, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
 import { isValidMesh } from 'maker-kit/3d/mesh';
 import { encodeSTL, parseSTL } from 'maker-kit/3d/stl';
 import { assessExport, validateMesh } from 'maker-kit/3d/validate';
-import type { Plane, Preview, Joint } from '../worker/protocol';
+import type { Mark, Plane, Preview, Joint } from '../worker/protocol';
 
 export function openBody(api: CsgApi, data: ArrayBuffer): Manifold {
   const mesh = parseSTL(data);
@@ -37,10 +38,11 @@ export function sample(api: CsgApi) {
   }
 }
 
+const proxyTolerance = 0.08;
 export function preview(body: Manifold, pieces: Manifold[], removed = 0): Preview {
   const parts = pieces.map((piece) => {
     if (piece.numTri() < 80000) return fromManifold(piece);
-    const proxy = piece.simplify(0.08);
+    const proxy = piece.simplify(proxyTolerance);
     try {
       return fromManifold(proxy.isEmpty() ? piece : proxy);
     } finally {
@@ -98,9 +100,27 @@ export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plan
   if (pieces.length === 1) throw new Error('Still connected. Increase the cutting area or move the plane.');
   if (pieces.length !== 2 || pieces.some((part) => part.volume() <= 0))
     throw new Error('Expected two solid parts. Resize the plane to avoid extra fragments.');
-  const sorted = pieces.toSorted((a, b) => b.volume() - a.volume());
+  const sorted = p.mark ? markedParts(api, scope, pieces, p, p.mark) : pieces.toSorted((a, b) => b.volume() - a.volume());
 
   return { sorted, cut, removed };
+}
+
+/** Match the display pick to exactly one surviving surface, in fixed / moving order. */
+function markedParts(api: CsgApi, scope: CsgScope, pieces: Manifold[], p: Plane, point: Mark) {
+  const rad = Math.PI / 180;
+  const local = new Vector3(...point).sub(new Vector3(p.x, p.y, p.z)).applyEuler(new Euler(0, -p.tilt * rad, -p.turn * rad, 'XYZ'));
+  const margin = Math.max(Math.abs(local.x) - p.gap / 2, Math.abs(local.y) - p.width / 2, Math.abs(local.z) - p.height / 2);
+  if (margin <= 0) throw new Error('The cut removes the moving point. Mark the part farther from the cut or move the plane.');
+
+  // A tiny probe allows for display simplification without projecting across a cut face.
+  const tolerance = proxyTolerance + 0.02;
+  const probe = scope.keep(scope.keep(api.Manifold.cube([0.002, 0.002, 0.002], true)).translate(point));
+  const matches = pieces.map((part) => part.minGap(probe, 2 * tolerance) <= tolerance);
+  if (margin <= tolerance || (matches[0] && matches[1]))
+    throw new Error('Ambiguous moving point. Mark a surface farther from the cut and nearby parts.');
+  if (!matches[0] && !matches[1])
+    throw new Error('The moving point is off the remaining surface. Mark the moving part again or clear the point.');
+  return matches[0] ? pieces.toReversed() : pieces;
 }
 export function writeSolid(result: Manifold, name: string) {
   const mesh = fromManifold(result);

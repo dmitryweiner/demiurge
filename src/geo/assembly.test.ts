@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from 'vitest';
 import { initCSG, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
 import { parseSTL } from 'maker-kit/3d/stl';
 import { Assembly } from './assembly';
+import { pack, unpack } from '../project';
 import { mirror, type Mount } from '../worker/protocol';
 let api: CsgApi;
 beforeAll(async () => {
@@ -17,6 +18,31 @@ it('reflects cut and mount coordinates without changing physical sizes', () => {
   expect(left.joint.x).toBe(-13);
   expect(left.joint.gap).toBe(0.3);
   expect(mirror(left)).toEqual(right);
+});
+it('follows a surface mark on the larger part, preserves the assembly after a bad recut and reloads the selection', async () => {
+  const body = api.Manifold.cube([50, 10, 10], true);
+  const model = new Assembly(api, body);
+  const marked: Mount = {
+    plane: { ...right.plane, mark: [4, 0, 5] },
+    joint: { ...right.joint, axis: { turn: 0, tilt: 0 } },
+  };
+  try {
+    expect(model.cut([], marked.plane).parts[1]!.positions).toContain(-25);
+    expect(model.build([marked]).joints?.[0]?.reverse).toBe(true);
+    const recut = { ...marked, plane: { ...marked.plane, x: 4 } };
+    expect(() => model.cut([], recut.plane)).toThrow(/removes the moving point/);
+    expect(() => model.build([recut])).toThrow(/removes the moving point/);
+    const { mounts } = await unpack(pack(null, 1, [marked]));
+    expect(mounts).toEqual([marked]);
+    expect(model.export(mounts).byteLength).toBeGreaterThan(84);
+    model.dispose();
+    expect(model.build(mounts).joints?.[0]?.pivot[0]).toBeCloseTo(15);
+    expect(mirror(marked).plane.mark).toEqual([-4, 0, 5]);
+    expect(mirror(mirror(marked))).toEqual(marked);
+  } finally {
+    model.dispose();
+    body.delete();
+  }
 });
 it('exports both moving parts and the shared body, rolls back failed edits and isolates a limb', () => {
   const body = api.Manifold.cube([50, 10, 10], true);

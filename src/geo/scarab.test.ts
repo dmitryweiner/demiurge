@@ -3,7 +3,35 @@ import { readFileSync } from 'node:fs';
 import { initCSG, toManifold } from 'maker-kit/csg/manifold';
 import { parseSTL } from 'maker-kit/3d/stl';
 import { expect, it } from 'vitest';
-import { openBody, evaluateCut } from './cut';
+import { openBody, evaluateCut, preview } from './cut';
+import { Vector3 } from 'three';
+
+it.runIf(process.env.SCARAB === '1')(
+  'resolves a mark from a simplified front-leg triangle against the original scarab',
+  async () => {
+    const api = await initCSG();
+    const source = openBody(api, readFileSync('scarab2.stl').buffer);
+    try {
+      const { positions, indices } = preview(source, [source]).parts[0]!;
+      expect(indices.length / 3).toBeLessThan(source.numTri());
+      const target = new Vector3(18, -25, -1);
+      const centre = new Vector3();
+      const vertex = new Vector3();
+      const mark = new Vector3();
+      for (let i = 0; i < indices.length; i += 3) {
+        centre.set(0, 0, 0);
+        for (let j = 0; j < 3; j++) centre.add(vertex.fromArray(positions, 3 * indices[i + j]!));
+        centre.divideScalar(3);
+        if (centre.distanceToSquared(target) < mark.distanceToSquared(target)) mark.copy(centre);
+      }
+      const cut = evaluateCut(api, source, { ...scarabPlane(1), mark: mark.toArray() }, false);
+      expect(cut.parts[1]!.indices.length).toBeLessThan(cut.parts[0]!.indices.length);
+    } finally {
+      source.delete();
+    }
+  },
+  60000,
+);
 
 it.runIf(process.env.SCARAB === '1')(
   'isolates the leg and exports two connected bodies for each joint type',

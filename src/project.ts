@@ -1,7 +1,7 @@
 import { decodeProjectFile, encodeProjectFile } from 'maker-kit/core/projectFile';
 import { isMount, type Mount } from './worker/protocol';
 
-const format = { app: 'demiurge', version: 1 };
+const format = { app: 'demiurge', version: 2 };
 const maxHeader = 4 * 1024 * 1024;
 interface Metadata {
   mounts: Mount[];

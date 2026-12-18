@@ -55,14 +55,21 @@
           <h2>Assembly</h2>
           <select id="active" aria-label="Selected joint"></select>
           <div class="actions"><button class="btn" id="add">Add joint</button><button class="btn" id="mirror">Mirror across X</button></div>
+          <button class="btn wide" id="recut">Edit cut</button>
           <div class="actions"><button class="btn" id="remove">Remove joint</button><button class="btn" id="restAll">Rest all</button></div>
           <button class="btn primary wide" id="play">Play motion</button>
           <p>Blue marks the selected part. Select another moving part to adjust its pose.</p>
         </section>
         <section class="card" id="cutCard">
+          <h2 id="sideTitle">Moving part</h2>
+          <div class="actions">
+            <button class="btn" id="mark" aria-pressed="false">Mark moving part</button>
+            <button class="btn" id="clearMark" hidden>Clear mark</button>
+          </div>
+          <p id="markHint" role="status"></p>
           <details id="cutDetails" open>
             <summary>Cut plane</summary>
-            <p>Click the model to place the plane. Drag to orbit.</p>
+            <p id="cutHint">Click the model to place the plane. Drag to orbit.</p>
             <div id="controls"></div>
             <button class="btn wide" id="preset" hidden>Use scarab leg example</button>
           </details>
@@ -74,6 +81,7 @@
           <details>
             <summary>Placement</summary>
             <div id="placement"></div>
+            <button class="btn wide" id="align">Align mount with cut</button>
           </details>
           <details>
             <summary>Calibrate clearance</summary>

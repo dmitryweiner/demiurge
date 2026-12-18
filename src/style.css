@@ -101,3 +101,16 @@ summary {
   margin-block-end: 8px;
   flex-wrap: wrap;
 }
+#mark {
+  flex: 1;
+}
+#mark[aria-pressed='true'] {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+#canvas.marking {
+  cursor: crosshair;
+}
+#align {
+  margin-block-start: 8px;
+}

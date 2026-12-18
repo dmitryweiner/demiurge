@@ -1,5 +1,7 @@
 import type { SurfaceMesh } from 'maker-kit/3d/mesh';
+export type Mark = [number, number, number];
 export interface Plane {
+  mark?: Mark;
   x: number;
   y: number;
   z: number;
@@ -10,6 +12,7 @@ export interface Plane {
   turn: number;
 }
 export interface Joint {
+  axis?: Pick<Plane, 'turn' | 'tilt'>;
   type: 'ball' | 'hinge';
   x: number;
   y: number;
@@ -25,9 +28,13 @@ export interface Mount {
   plane: Plane;
   joint: Joint;
 }
+const reflect = (turn: number) => (turn >= 0 ? 180 : -180) - turn;
 export function mirror({ plane, joint }: Mount): Mount {
-  const turn = (plane.turn >= 0 ? 180 : -180) - plane.turn;
-  return { plane: { ...plane, x: -plane.x, turn }, joint: { ...joint, x: -joint.x, roll: joint.roll === 0 ? 0 : -joint.roll } };
+  const cut = { ...plane, x: -plane.x, turn: reflect(plane.turn) };
+  if (plane.mark) cut.mark = [-plane.mark[0], plane.mark[1], plane.mark[2]];
+  const mount = { ...joint, x: -joint.x, roll: joint.roll === 0 ? 0 : -joint.roll };
+  if (joint.axis) mount.axis = { ...joint.axis, turn: reflect(joint.axis.turn) };
+  return { plane: cut, joint: mount };
 }
 export interface Preview {
   restored?: Preview;
@@ -83,7 +90,15 @@ export function isJob(value: unknown): value is Job {
   return isPlane(value.plane);
 }
 export function isMount(value: unknown): value is Mount {
-  return !!value && typeof value === 'object' && 'plane' in value && isPlane(value.plane) && 'joint' in value && isJoint(value.joint);
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    'plane' in value &&
+    isPlane(value.plane) &&
+    'joint' in value &&
+    isJoint(value.joint) &&
+    !(value.plane.mark && value.joint.swap)
+  );
 }
 function isJoint(j: unknown): j is Joint {
   return !(
@@ -91,6 +106,13 @@ function isJoint(j: unknown): j is Joint {
     typeof j !== 'object' ||
     !('type' in j) ||
     (j.type !== 'ball' && j.type !== 'hinge') ||
+    ('axis' in j &&
+      (!j.axis ||
+        typeof j.axis !== 'object' ||
+        !('turn' in j.axis) ||
+        !Number.isFinite(j.axis.turn) ||
+        !('tilt' in j.axis) ||
+        !Number.isFinite(j.axis.tilt))) ||
     ('relief' in j && typeof j.relief !== 'boolean') ||
     ('recessed' in j && typeof j.recessed !== 'boolean') ||
     !('swap' in j) ||
@@ -108,6 +130,7 @@ function isJoint(j: unknown): j is Joint {
 }
 function isPlane(p: unknown): p is Plane {
   if (!p || typeof p !== 'object') return false;
+  if ('mark' in p && (!Array.isArray(p.mark) || p.mark.length !== 3 || !p.mark.every(Number.isFinite))) return false;
   return (
     ['x', 'y', 'z', 'width', 'height', 'gap', 'tilt', 'turn'].every((k) => Number.isFinite(Reflect.get(p, k))) &&
     ['width', 'height', 'gap'].every((k) => Number(Reflect.get(p, k)) > 0)

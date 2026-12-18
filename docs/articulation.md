@@ -5,10 +5,17 @@ This guide covers the first cut. See [multiple joints and saved projects](assemb
 ## Select the cut
 
 1. Choose **Example** to use the link or **Open STL** to choose a local binary or ASCII file. The input must form one connected, closed, outward-facing solid. Check the displayed dimensions. Coordinates are treated as millimetres. For an imported STL, choose **Original · 1×** or **Enlarge · 2×** before cutting. **Resizing reloads the source and clears all joints, poses and undo history.** Joint dimensions and gaps stay in millimetres.
-2. Drag to orbit, scroll to zoom or use the camera buttons. Click the surface to set the centre of the orange cutting box. On a large mesh this picks the simplified view. Move the centre inside the attachment using X, Y and Z. The coordinates refer to the STL origin. Clicking places the box. It does not select the moving side.
+2. Drag to orbit, scroll to zoom or use the camera buttons. Click the surface to set the centre of the orange cutting box. Move the centre inside the attachment using X, Y and Z. The coordinates refer to the STL origin.
 3. With zero rotation the cut faces along X. Width spans Y, height spans Z. Tilt rotates around Y and Turn around Z. **Cut gap** sets the thickness of material removed (0.05–5 mm). **Clearance** separately sets the joint gap. Keep the box clear of neighbouring parts.
-4. Choose **Test cut**. The worker subtracts the box from the original mesh and counts connected solids. An incomplete cut leaves a bridge. Increase the area or adjust the angle. Reduce the area if the cut creates extra pieces.
-5. Inspect the two colours. Blue initially identifies the smaller body by volume. **Swap parts** changes which body moves. Before changing joint settings, **Download test cut · STL** exports the first split as two loose parts. Choose **Preview joint** to create a captive connection.
+4. Optionally choose **Mark moving part** and click once on the surface that should move. The cyan square marks the point without moving the box. The next ordinary click places the box again. **Move mark** replaces the point. **Clear mark** restores selection by volume.
+5. Choose **Test cut**. The worker subtracts the box from the full-resolution body and counts connected solids. An incomplete cut leaves a bridge. Increase the area or adjust the angle. Reduce the area if the cut creates extra pieces.
+6. Inspect the colours. Blue identifies the marked part. Without a mark, blue initially identifies the smaller body by volume and **Swap parts** reverses that choice. Before changing joint settings, **Download test cut · STL** exports the first split as two loose parts. Choose **Preview joint** to create a captive connection.
+
+### Try moving the larger end
+
+Choose **Example**, switch to **Top** and set cut X to 3 mm. Keep Y and Z at 0 mm. Choose **Mark moving part** and click the flat bridge just left of the orange box, near the centre of the view. **Test cut** should colour the larger left ring and its side of the bridge blue. For a recessed ball, try ±4° travel. To try the smaller end, use **Clear mark** and test again.
+
+Large meshes use a simplified view. The worker looks for a single surviving surface within approximately 0.10 mm of the picked point. A point inside the cutting box is removed. A point within 0.10 mm of the box or close to both parts is ambiguous. If the worker cannot match the point, choose **Move mark** and pick a broad surface farther from the cut and nearby parts. A failed mark never falls back to volume. A mark selects a whole connected part and cannot remove a bridge.
 
 ## Scarab example
 
@@ -22,7 +29,11 @@ Choose **Ball** with **Recess socket** enabled, 0.30 mm clearance and ±8° trav
 
 ## Placement and checks
 
-The mount starts at the cut centre. **Placement** adjusts the mount without moving the cut. For a recessed ball the pivot lies 1.85 mm plus half the cut gap behind the mount, toward the fixed part. The preview and collision checks rotate around this same pivot. Axis roll rotates the hinge pin about the cut normal. Before the first joint preview, reopen **Cut plane** to adjust the cut. The next successful **Test cut** resets the mount coordinates and clears **Swap parts**. Once accepted, a cut can only be replaced by removing its joint and creating another. **Reset cut** restores the default plane. **Reset assembly** removes all joints in one undoable step.
+The mount starts at the cut centre, with the stem normal to the cut. **Placement** adjusts the mount without moving the cut. **Stem turn** rotates around Z and **Stem tilt** around local Y, in degrees. The builder points the stem toward the moving side. **Axis roll** rotates the hinge pin about the stem. For a recessed ball the pivot lies 1.85 mm plus half the cut gap behind the mount, toward the fixed part. The preview and collision checks use this pivot.
+
+Reopen **Cut plane** to adjust a draft. The position and orientation follow the cut until you edit them. Changing a mount coordinate keeps the three coordinates together. Editing a stem angle or hinge roll keeps the orientation. The point or manual swap survives another **Test cut**. **Align mount with cut** centres the mount, follows the cut angles and resets roll to zero.
+
+For an accepted joint choose **Edit cut**. This keeps its mount and axes even if they originally followed the plane. Run **Test cut**, then **Preview joint** to check and accept the change. If the mount no longer fits, adjust **Placement**, align it with the new cut or **Discard edits** to recover the previous assembly. **Reset cut** starts a fresh draft with the default plane and no mark. **Reset assembly** removes all joints in one undoable step.
 
 The builder trims the root and adds the mating geometry described in the [printing guide](print-in-place.md). The removed volume after Test cut covers the cutting box only. Joint relief removes additional material. If a connection breaks into loose pieces, move the centre deeper into the root or turn the plane to follow the limb. A clearance failure can also indicate that the surrounding surfaces are too close.
 

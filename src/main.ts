@@ -48,7 +48,11 @@ let revision = 0;
 let busy = false;
 let split: Preview | undefined;
 let built: Preview['joint'];
-let joint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: 0.3, range: 8, swap: false };
+const defaultJoint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: 0.3, range: 8, swap: false };
+let joint = defaultJoint;
+let marking = false;
+let placed = false;
+let recut: { index: number; model: Preview } | undefined;
 let isolated = false;
 let focused = false;
 let dirty = false;
@@ -59,7 +63,17 @@ const view = assemblyView(el('canvas', HTMLCanvasElement), (point, index) => {
     if (!busy && !dirty && index >= 0) selectPart(index);
     return;
   }
-  if (!busy && source && !split) edit({ ...plane, x: rounded(point.x), y: rounded(point.y), z: rounded(point.z) });
+  if (busy || !source || split) return;
+  if (index >= 0) {
+    note('Choose a surface on the fixed body. Existing moving parts cannot be cut.', true);
+    return;
+  }
+  if (marking) {
+    marking = false;
+    joint = { ...joint, swap: false };
+    edit({ ...plane, mark: point.toArray() });
+    note('Moving point marked. Test the cut to check the selected side.');
+  } else edit({ ...plane, x: rounded(point.x), y: rounded(point.y), z: rounded(point.z) });
 });
 for (const preset of ['iso', 'top', 'front', 'side', 'bottom'] as const)
   button(preset).addEventListener('click', () => view?.viewer.camera(preset));
@@ -74,7 +88,7 @@ setupSheet({
 const words = { ...kitEn, mm: 'mm', degrees: '°' };
 type Unit = 'mm' | 'degrees';
 function range(
-  key: keyof Plane,
+  key: Exclude<keyof Plane, 'mark'>,
   label: string,
   min: number | (() => number),
   max: number | (() => number),
@@ -112,21 +126,8 @@ const controls = renderControls<Plane, Unit>(
 );
 const editor = setupJointControls(
   () => joint,
-  (next) => {
-    if (busy || (!split && selected < 0)) return;
-    if (split && joint.swap !== next.swap) view?.draw(split, next.swap);
-    if (selected >= 0) {
-      view?.isolate(false);
-      if (focused) view?.focus();
-    }
-    joint = next;
-    built = undefined;
-    isolated = false;
-    focused = false;
-    dirty = true;
-    note(selected < 0 ? 'Preview the new joint before exporting.' : 'Showing the previous assembly. Preview changes or discard edits.');
-    sync();
-  },
+  () => plane,
+  (next) => changeJoint(next),
   (angle, direction) => {
     if (built && selected >= 0) {
       angles[selected] = { angle, direction };
@@ -134,6 +135,52 @@ const editor = setupJointControls(
     }
   },
 );
+function changeJoint(next: Joint, align = false) {
+  if (busy || (!split && selected < 0)) return;
+  if (align) placed = false;
+  else {
+    if (next.x !== joint.x || next.y !== joint.y || next.z !== joint.z) placed = true;
+    if (next.roll !== joint.roll && !next.axis) next = { ...next, axis: { turn: plane.turn, tilt: plane.tilt } };
+  }
+  if (split && joint.swap !== next.swap) view?.draw(split, next.swap);
+  if (selected >= 0) {
+    view?.isolate(false);
+    if (focused) view?.focus();
+  }
+  joint = next;
+  built = undefined;
+  isolated = false;
+  focused = false;
+  dirty = true;
+  note(selected < 0 ? 'Preview the new joint before exporting.' : 'Showing the previous assembly. Preview changes or discard edits.');
+  sync();
+}
+function alignedJoint(j: Joint): Joint {
+  const next = { ...j, x: plane.x, y: plane.y, z: plane.z, roll: 0 };
+  delete next.axis;
+  return next;
+}
+function startCut(next: Plane, settings = defaultJoint) {
+  marking = false;
+  placed = false;
+  plane = next;
+  joint = alignedJoint({ ...settings, swap: false });
+}
+function editMount(index: number, model: Preview) {
+  const step = edits.state[index]!;
+  recut = { index, model };
+  selected = -1;
+  placed = true;
+  joint = { ...step.joint, axis: step.joint.axis ?? { turn: step.plane.turn, tilt: step.plane.tilt } };
+  plane = step.plane;
+  built = undefined;
+  focused = isolated = false;
+  el('cutDetails', HTMLDetailsElement).open = true;
+  view?.draw(model);
+  note('Editing joint ' + (index + 1) + '. Test the cut and preview to recheck the entire assembly.');
+  sync();
+  text('cutCard').scrollIntoView({ block: 'start' });
+}
 function selectPart(index: number) {
   stopPlayback();
   const step = edits.state[index];
@@ -163,6 +210,8 @@ function selectPart(index: number) {
 }
 function showAssembly(index: number) {
   if (!assembly || !source) return;
+  recut = undefined;
+  marking = false;
   split = undefined;
   dirty = false;
   isolated = false;
@@ -177,7 +226,7 @@ function showAssembly(index: number) {
   if (edits.state.length) selectPart(Math.min(Math.max(0, index), edits.state.length - 1));
   else {
     selected = -1;
-    plane = defaults(source.model);
+    startCut(defaults(source.model));
     built = undefined;
     el('cutDetails', HTMLDetailsElement).open = true;
     note('Place the cut plane on the model.');
@@ -189,6 +238,21 @@ function sync() {
   text('assembly').hidden = !editing;
   text('assembly').inert = busy || dirty;
   text('cutCard').hidden = editing;
+  text('sideTitle').textContent = recut ? 'Joint ' + (recut.index + 1) + ' · Moving part' : 'Moving part';
+  button('mark').disabled = busy || !source || !view;
+  button('mark').setAttribute('aria-pressed', String(marking));
+  button('mark').textContent = marking ? 'Cancel marking' : plane.mark ? 'Move mark' : 'Mark moving part';
+  button('clearMark').hidden = !plane.mark;
+  button('clearMark').disabled = busy;
+  text('canvas').classList.toggle('marking', marking);
+  text('cutHint').hidden = marking || !!split;
+  text('markHint').textContent = marking
+    ? 'Click the part that should move, away from the orange box.'
+    : plane.mark
+      ? 'Moving point · ' + plane.mark.map(rounded).join(', ') + ' mm'
+      : joint.swap
+        ? 'Swap parts is on. The larger part moves.'
+        : 'Without a mark, the smaller part moves by default.';
   text('history').hidden = !edits.canUndo && !edits.canRedo && !edits.state.length;
   button('undo').disabled = busy || !edits.canUndo;
   button('redo').disabled = busy || !edits.canRedo;
@@ -212,7 +276,7 @@ function sync() {
   button('isolate').textContent = isolated ? 'Show all parts' : 'Isolate moving part';
   editor.sync();
   for (const id of ['open', 'sample', 'preset']) button(id).disabled = busy;
-  button('cut').disabled = busy || !source || !!split;
+  button('cut').disabled = busy || !source || !!split || marking;
   button('reset').disabled = busy || !source;
   button('export').disabled = busy || dirty || (!editing && (!split || edits.state.length > 0)) || !!built?.blocked.length;
   button('limb').hidden = !built?.fit;
@@ -236,7 +300,7 @@ function sync() {
   if (built?.fit?.relief) text('fit').textContent += ' Swing relief removes an extra ' + built.fit.relief.toFixed(2) + ' mm³.';
   button('cancel').hidden = !busy;
   controls.sync(plane);
-  view?.position(plane, !!source && !split && !editing);
+  view?.position(plane, !!source && !split && !editing, !editing);
 }
 function note(message: string, warn = false) {
   text('result').textContent = message;
@@ -244,7 +308,7 @@ function note(message: string, warn = false) {
 }
 function edit(next: Plane) {
   if (busy || !source) return;
-  if (split) view?.draw(assembly ?? source.model);
+  if (split) view?.draw(recut?.model ?? assembly ?? source.model);
   dirty = false;
   focused = false;
   el('cutDetails', HTMLDetailsElement).open = true;
@@ -252,6 +316,7 @@ function edit(next: Plane) {
   built = undefined;
   isolated = false;
   plane = next;
+  if (!placed) joint = { ...joint, x: plane.x, y: plane.y, z: plane.z };
   note('The orange box marks material to remove.');
   sync();
 }
@@ -272,7 +337,7 @@ const labels = {
 async function run(
   kind: Job['kind'],
   file: File | null = source?.file ?? null,
-  update?: { steps: Mount[]; index: number; travel?: boolean },
+  update?: { steps: Mount[]; index: number; travel?: boolean; prepareCut?: boolean },
   scale = kind === 'open' ? 1 : (source?.scale ?? 1),
 ) {
   if (busy) return false;
@@ -297,7 +362,7 @@ async function run(
             plane,
             joint: design,
             scale,
-            mounts: update?.steps ?? (kind === 'open' ? [] : edits.state),
+            mounts: update?.steps ?? (kind === 'open' ? [] : kind === 'cut' && recut ? edits.state.slice(0, recut.index) : edits.state),
             selected: Math.max(0, selected),
           },
           onProgress,
@@ -324,6 +389,8 @@ async function run(
           data,
           'model/stl',
         );
+    } else if (update?.prepareCut) {
+      editMount(update.index, data);
     } else if (update && kind !== 'open') {
       if (!update.travel) edits.commit(update.steps);
       assembly = data;
@@ -343,7 +410,8 @@ async function run(
         angles = [];
         const { min, max } = data.bounds;
         limit = Math.ceil(Math.max(25, ...min.map(Math.abs), ...max.map(Math.abs)) * 1.25);
-        plane = defaults(data);
+        recut = undefined;
+        startCut(defaults(data));
         text('name').textContent = file?.name ?? 'Example link';
         text('info').textContent = max.map((n, i) => rounded(n - min[i]!)).join(' × ') + ' mm';
         const count = data.parts[0]!.indices.length / 3;
@@ -353,7 +421,6 @@ async function run(
         note('STL units are interpreted as millimetres.');
       } else {
         split = data;
-        joint = { ...joint, x: plane.x, y: plane.y, z: plane.z, swap: false };
         note('Cut separated a part. Removed ' + data.removed.toFixed(2) + ' mm³. Preview the joint to attach it.');
       }
       if (data.restored && update) {
@@ -361,7 +428,7 @@ async function run(
         assembly = data.restored;
         showAssembly(update.index);
       } else {
-        view?.draw(data);
+        view?.draw(data, !!split && joint.swap);
         editor.rest();
       }
     }
@@ -378,7 +445,7 @@ async function run(
       sync();
       if (kind === 'assembly' && selected >= 0 && built && !text('result').classList.contains('warning'))
         text('assembly').scrollIntoView({ block: 'start' });
-      else if (kind === 'cut' || kind === 'assembly') text('actions').scrollIntoView({ block: 'nearest' });
+      else if (kind === 'cut' || (kind === 'assembly' && !update?.prepareCut)) text('actions').scrollIntoView({ block: 'nearest' });
     }
   }
 }
@@ -404,16 +471,31 @@ button('load').addEventListener('click', async () => {
   }
 });
 button('sample').addEventListener('click', () => run('open', null));
+button('mark').addEventListener('click', () => {
+  marking = !marking;
+  if (split) edit(plane);
+  sync();
+});
+button('clearMark').addEventListener('click', () => {
+  marking = false;
+  const next = { ...plane };
+  delete next.mark;
+  edit(next);
+});
+button('align').addEventListener('click', () => changeJoint(alignedJoint(joint), true));
 button('cut').addEventListener('click', () => run('cut'));
 button('export').addEventListener('click', () => run('export'));
 button('reset').addEventListener('click', () => {
   if (selected >= 0) void apply([], 0);
-  else if (source) edit(defaults(source.model));
+  else if (source) {
+    startCut(defaults(recut?.model ?? source.model));
+    edit(plane);
+  }
 });
 button('six').addEventListener('click', () => apply(scarabMounts(source?.scale ?? 1), 0));
 button('preset').addEventListener('click', () => {
-  joint = { ...joint, type: 'ball', recessed: true, relief: false };
-  edit(scarabPlane(source?.scale ?? 1));
+  startCut(scarabPlane(source?.scale ?? 1));
+  edit(plane);
 });
 for (const factor of [1, 2]) button('scale' + factor).addEventListener('click', () => run('open', source?.file, undefined, factor));
 button('limb').addEventListener('click', () => run('limb'));
@@ -423,7 +505,7 @@ function apply(steps: Mount[], index: number, travel = false) {
 }
 button('build').addEventListener('click', () => {
   const next = edits.state.slice();
-  const index = selected < 0 ? next.length : selected;
+  const index = recut?.index ?? (selected < 0 ? next.length : selected);
   next[index] = { joint, plane };
   void apply(next, index);
 });
@@ -456,12 +538,20 @@ button('add').addEventListener('click', () => {
   stopPlayback();
   if (!assembly) return;
   const next = mirror({ plane, joint });
+  delete next.plane.mark;
   selected = -1;
   view?.draw(assembly);
-  edit(next.plane);
+  startCut(next.plane, joint);
+  edit(plane);
   note('Place the next cut on the fixed body. The plane starts at the mirrored position.');
 });
-button('back').addEventListener('click', () => showAssembly(selected));
+button('recut').addEventListener('click', () => {
+  stopPlayback();
+  if (!source || selected < 0) return;
+  if (selected === 0) editMount(selected, source.model);
+  else void run('assembly', source.file, { steps: edits.state.slice(0, selected), index: selected, prepareCut: true });
+});
+button('back').addEventListener('click', () => showAssembly(recut?.index ?? selected));
 active.addEventListener('change', () => selectPart(Number(active.value)));
 button('restAll').addEventListener('click', () => {
   stopPlayback();

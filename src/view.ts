@@ -25,6 +25,21 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
   tool.add(edges);
   tool.visible = false;
   viewer.model.add(tool);
+  const marker = new THREE.Group();
+  const dot = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3()]);
+  for (const [size, color] of [
+    [14, 0x113244],
+    [10, 0x40e3ff],
+  ] as const) {
+    const point = new THREE.Points(
+      dot,
+      new THREE.PointsMaterial({ color, size, sizeAttenuation: false, transparent: true, depthTest: false }),
+    );
+    point.renderOrder = 20 - size;
+    marker.add(point);
+  }
+  marker.visible = false;
+  viewer.model.add(marker);
   let camera: THREE.PerspectiveCamera | undefined;
   viewer.onFrame((next) => {
     camera = next;
@@ -108,7 +123,9 @@ export function assemblyView(canvas: HTMLCanvasElement, place: (point: THREE.Vec
       for (const [i, part] of parts.children.entries()) part.visible = !on || i === index + 1;
       viewer.render();
     },
-    position(p: Plane, visible: boolean) {
+    position(p: Plane, visible: boolean, showMark: boolean) {
+      marker.visible = showMark && !!p.mark;
+      if (p.mark) marker.position.set(...p.mark);
       tool.visible = visible;
       tool.position.set(p.x, p.y, p.z);
       tool.rotation.set(0, (p.tilt * Math.PI) / 180, (p.turn * Math.PI) / 180, 'ZYX');

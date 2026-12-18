@@ -7,6 +7,7 @@ import { frame, pivotFrame, pose, rim } from './motion';
 /** Build in a joint frame with the neck pointing along +X and the hinge pin along Z. */
 export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sorted: Manifold[]) {
   const keep = (s: Manifold) => scope.keep(s);
+  if (p.mark && j.swap) throw new Error('Clear the moving point before swapping parts.');
   const base = sorted[j.swap ? 1 : 0]!,
     limb = sorted[j.swap ? 0 : 1]!;
   const origin: Vec3 = [p.x, p.y, p.z];
@@ -15,7 +16,11 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
   const front = limb.rayCast(origin, ray(1)).some((h) => Math.abs(h.distance * (p.gap / 2 + 1) - p.gap / 2) < 0.01);
   const back = limb.rayCast(origin, ray(-1)).some((h) => Math.abs(h.distance * (p.gap / 2 + 1) - p.gap / 2) < 0.01);
   if (front === back) throw new Error('Move the centre of the cut plane inside the attachment.');
-  const basis = pivotFrame(p, j, back);
+  const normal = new Vector3().setFromMatrixColumn(frame(p, j, back), 0);
+  const alignment = normal.dot(new Vector3().setFromMatrixColumn(frame(j.axis ?? p, j, false), 0));
+  if (Math.abs(alignment) < 1e-6) throw new Error('The stem runs along the cut. Align the mount with the cut.');
+  const reverse = alignment < 0;
+  const basis = pivotFrame(p, j, reverse);
   const world = (s: Manifold) => keep(s.transform(basis.elements));
   const box = (x: number, y: number, z: number, dx: number) => keep(keep(api.Manifold.cube([x, y, z], true)).translate(dx, 0, 0));
   const sphere = (r: number) => keep(api.Manifold.sphere(r, 48));
@@ -115,7 +120,7 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
   const blocked = blockedDirections(fixed, moving, basis, j);
   return {
     parts: [fixed, moving],
-    info: { clearance, blocked, reverse: back, fit, pivot: new Vector3().setFromMatrixPosition(basis).toArray() },
+    info: { clearance, blocked, reverse, fit, pivot: new Vector3().setFromMatrixPosition(basis).toArray() },
     limbTest() {
       if (!fit) throw new Error('A limb test requires a recessed ball socket.');
       return limbSample(api, scope, fixed, moving, basis, gap);

@@ -4,18 +4,15 @@
 
 As of 2026-12-18, Phase 0 demonstrated feasibility and Phase 1 is in progress. [Open the published app](https://dmitryweiner.github.io/demiurge/) or see [setup, testing and deployment](../README.md). Only **Assembly** has a working UI. The delivery sequence below describes goals, including unfinished work.
 
-- **Working today.** Import one closed solid, cut it with a bounded plane and create independent recessed or external ball joints or hinges on a common fixed body. Adjust per-joint clearance and travel, mirror placements, inspect poses, play motion, undo, redo, save and reopen projects. Export full-resolution parts together at rest. See [first cut](../docs/articulation.md) and [assemblies](../docs/assembly.md).
+- **Working today.** Import one closed solid, mark the moving side independently of the bounded cut and create independent recessed or external ball joints or hinges on a common fixed body. Edit accepted cuts, change mount positions and axes, adjust per-joint clearance and travel, mirror placements, inspect poses, play motion, undo, redo, save and reopen projects. Export full-resolution parts together at rest. See [first cut](../docs/articulation.md) and [assemblies](../docs/assembly.md).
+- **Manual selection.** The worker matches a surface mark to one full-resolution piece within about 0.10 mm. Missing, removed and ambiguous marks block the cut. Unmarked cuts retain volume selection and manual swap. **Edit cut** preserves the mount and axes, then rechecks subsequent joints on acceptance. Discard restores the previous assembly. Version 2 saves marks and independent axes and the loader accepts version 1. Automated coverage includes the larger moving side, recutting through a mark, project reload, editing the second joint of an imported bar and a simplified front-leg pick on the local scarab.
 - **Scarab baseline.** The supplied model has hand-tuned one-leg and six-leg presets. Both six-leg sizes round-tripped through STL with seven solids and approximately 0.298 mm minimum rest gap at each joint. Collision tests sample poses. They leave continuous travel, twist and printability unverified. See [performance](../docs/performance.md).
 - **Physical evidence.** The original straight stem broke. The revised recessed front-leg samples worked at 1× and 2×. The 1× bulge was acceptable and the 2× result was preferred. The next suggested prints are the 2× middle and rear samples. The full assembly and hinge still await print feedback. See [fit results and local filenames](../docs/print-in-place.md).
 - **Still open in Phase 1.** Joint dimensions are fixed. Calibration exports one gap at a time. There is no project-wide clearance profile, section view, twist control, automatic support check or continuous collision guarantee. Selection work can proceed independently of print trials.
 
 ### Suggested next increment
 
-Improve manual selection on arbitrary STLs before Brush and Smart select. Today a click places the cutting box on the display mesh. After a split, volume determines the moving side unless the user chooses **Swap parts**. Recutting resets the mount coordinates and side. A committed cut can only be replaced by removing its joint.
-
-1. Let the user mark a point on the desired moving side independently of the cut centre. Resolve it against the full-resolution split in the worker. Retain the volume default and manual swap for unmarked cuts. Report an ambiguous or removed point instead of silently selecting the other part.
-2. Preserve explicit mount placement and axis choices across cut adjustments. Revalidate the joint and keep the last valid assembly available on failure.
-3. Verify with a synthetic example where the intended part is larger, a recut that crosses the marked point, and a project round trip. Recheck the scarab presets on the local fixture. Keep existing version 1 projects readable.
+Try the [manual workflow](../docs/articulation.md) on more closed STLs with thin, curved and closely spaced roots. A point still needs a bounded cut that separates exactly two solids. Next, add reversible Brush corrections and a boundary preview to the same selection before Smart select. See [selection refinements](#11-selection-refinements).
 
 ## Product
 
