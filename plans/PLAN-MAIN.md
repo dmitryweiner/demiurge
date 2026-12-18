@@ -1,0 +1,108 @@
+# Demiurge — main plan
+
+Status: initial design agreed. Phase 0 demonstrated the geometry path. Phase 1 is in progress.
+
+## Implementation checkpoint
+
+- The browser prototype imports one solid, cuts it, builds multiple independent ball joints or hinges, previews prescribed motion and exports a full-resolution STL. See [articulation](../docs/articulation.md), [print-in-place fit](../docs/print-in-place.md) and [performance](../docs/performance.md).
+- The first version selects the smaller body by volume and supports swapping. Placement starts at the cut centre and resets on a new separation. The example uses an explicit scarab preset. Joint dimensions and root relief are fixed. The clearance coupon covers one value per download.
+- Project files, assembly undo and redo, mirrored placement, multiple joints, optional swing relief and the [six-leg example](../docs/assembly.md) are implemented. Next work includes preserving placement across recuts, selecting by seed and printability checks. The sampled poses leave unsampled motion unverified. The first ball coupon moved with the desired resistance. The original scarab stem broke during testing. The user tested the revised recessed socket and tapered anchor on both front-leg sample sizes. Both moved and stayed attached. The bulge at 1× was acceptable. The 2× result worked particularly well. See [fit results](../docs/print-in-place.md).
+- Functional and Mechanical are agreed design levels for later milestones. Only Assembly has a working UI today.
+
+## Product
+
+Design a moving assembly, inspect its motion, and produce printable parts and a shopping list. Two entry points share one editable assembly. A mesh user defines what should move. A mechanism designer defines what the output should do. Both can inspect and replace the proposed components, change dimensions, add a housing, and revisit earlier choices.
+
+All UI, documentation and code comments are in English. Write feature guides in docs/ alongside each increment, including worked examples, units, limitations, warnings and recovery steps. No localization layer required.
+
+## Agreed direction
+
+| Question                       | Proposed starting point                                                                   | Consequence                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First usable release (agreed)  | Articulate one scarab leg, then repeat on other legs                                      | Tests selection, geometry, motion and export together. Mechanism synthesis follows.                                                                                        |
+| Manufacturing (agreed)         | FDM with a 0.4 mm nozzle. The first hinge prints in place with user-adjustable clearance. | Keep the leg captive and movable without installing hardware. Export the whole scarab in its print pose.                                                                   |
+| Leg motion (agreed)            | The scarab leg should move in multiple directions. The user chooses the joint type.       | Start with a ball joint as the suggested option and a revolute hinge as an alternative. Keep the same leg selection when switching.                                        |
+| Motion (agreed)                | Kinematics only across all milestones.                                                    | Solve poses from joint constraints and prescribed inputs. Check collisions and clearances geometrically. No dynamics engine, mass, gravity, friction or load calculations. |
+| Moving part selection (agreed) | Start with Cut plane, then add Brush and Smart select in that order.                      | Combine tools on the same selection. Keep the cut, joint centre and motion axes independently editable.                                                                    |
+| Design levels (agreed)         | Functional, Mechanical and Assembly are linked views of one project.                      | Start at any level, including direct STL import in Assembly.                                                                                                               |
+| Runtime (agreed)               | Browser only for now, with local processing and offline support.                          | Run expensive work in Web Workers, using WebAssembly where practical. Keep the UI responsive throughout.                                                                   |
+
+## Three linked views
+
+- Functional: connect blocks for inputs, transformations and outputs. Example: 1500 rpm motor → 30:1 reduction → rotary-to-linear conversion → 50 mm stroke.
+- Mechanical: choose a realization for each block, such as a spur train, planetary set, worm drive or belt drive. Compare achievable ratios, layout and fit. Start with the templates in phase 3.
+- Assembly: edit actual gears, shafts, purchases, housings and imported bodies. Inspect motion and clearances.
+
+Trace each generated part back to its mechanism and requirements. When a user changes a gear, update the achieved ratio in all views. Keep explicit targets intact and flag mismatches. When a target changes, preview affected mechanisms and parts before rebuilding. Allow standalone geometry with no inferred function.
+
+## Shared foundation
+
+- Follow ../_conventions/3d-tools.md and ../maker-kit/consumer. Use TypeScript, Vite, Three.js and manifold-3d in a worker. Pin a tested maker-kit tag (v0.8.0 in Plate Builder and ClayForm at planning time).
+- Use maker-kit for the viewport, panel, lists, messages, mobile sheet, undo, storage, progress, worker queue, STL, CSG and smoke tests. Check the kit before adding utilities. Extract reusable changes into ../maker-kit with tests, documentation and a consumer check. Update the pin when released. Keep assembly rules and synthesis in Demiurge.
+- Review Plate Builder for project files and list editing, Cast Builder for mesh references, solidification and splitting, ClayForm for parametric rebuilds, Case Constructor for hinge solids, hardware, fasteners, lids and validation. Compare assumptions about coordinates, clearances and ownership before sharing code.
+- Store a versioned project with immutable source assets keyed by content, scale, part definitions, local frames, joint limits, drives, constraints, selected solutions, overrides, purchases and print profile. Use millimetres, degrees in the UI and radians internally. Keep pose separate from design. Save portable projects with assets. History references assets without copying buffers. Report storage limits and allow direct file save.
+- Keep functional requirements separate from generated parts. Stable IDs link requirements to components, mating frames and diagnostics. Regenerate only affected dependents. Preserve locked choices or report unsatisfied constraints. Show replacements before applying them as one undoable edit.
+- Keep input, camera controls and rendering on the main thread. Reuse rigid meshes while scrubbing. Use the maker-kit worker queue for STL parsing, mesh analysis, spatial indexing, cuts, joint generation, clearance checks and export. Run manifold-3d WASM inside the worker. Profile other costly routines before moving them to WASM.
+- Keep full-resolution data in the worker where practical. Transfer typed array buffers instead of repeatedly cloning meshes. Send compact edit commands and progress updates. Cancel obsolete jobs and discard stale results by design revision. Never export an outdated preview. Keep original detail for export unless the user accepts a repair or simplification.
+
+## Delivery sequence
+
+### 0. Feasibility on the supplied model
+
+Binary scarab2.stl is 109,031,584 bytes with 2,180,630 triangles and bounds spanning approximately 60.00 × 105.82 × 31.68 source units. STL has no reliable unit metadata. Confirm scale on import. Keep the local file outside the public bundle and use small synthetic fixtures in CI.
+
+Measure load time, peak memory where available, selection latency, one local cut, boolean rebuild and export on a named desktop browser. Inspect connected shells, open edges, self-intersections where detectable and local thickness. Test whether legs touch other surfaces. Compare direct processing with a lightweight picking mesh mapped to the original. If the cut fails, isolate the cause and preview repair, rescaling or a different cut. Document actual results and choose a viable path before building the full editor.
+
+Measure main-thread stalls and input latency during import, joint rebuild and export, including buffer transfer and GPU upload. Exercise camera controls while jobs run, cancel a build and rapidly change parameters. Verify that only the latest result appears and that cancellation preserves the last valid design. Record the browser, hardware and measurements in docs/performance.md.
+
+### 1. Print-in-place scarab
+
+Use the 0.4 mm nozzle as the initial FDM profile. Let users set the project clearance in millimetres and override it per joint. Define clearance as the gap between facing surfaces on one side. For a ball joint, the spherical cavity radius equals the ball radius plus the gap. For a round pin, bore diameter equals pin diameter plus twice the radial gap. Show the value in a section view. Allow separate radial and axial gaps for hinges. Nozzle diameter alone cannot determine a working clearance.
+
+Offer a small test print with the proposed joint at several labelled gaps in the same build orientation. Let the user apply a tested value to the project. Record layer height, line width, material and orientation with the result. Guide: docs/print-in-place.md.
+
+1. Import, orbit, zoom, inspect scale and pick a leg. Use Cut plane to position, rotate and resize a bounded cutting plane at its root. Click the moving side to seed the selection. Highlight both resulting bodies and flag remaining bridges and disconnected fragments. Adjusting the cut preserves the joint centre and axes. Moving the centre or reorienting the axes preserves the cut. Revalidate the attachment after each edit.
+2. Set the joint centre, local frame, rest pose and desired movement with handles or numeric inputs. Offer a joint selector with a preview of the available motion. Keep the cut and attachment points when switching types. Show which requested motions would be lost and let the user adjust the limits before accepting.
+   - Ball joint (suggested for the scarab): generate a captive ball, neck and socket. Set a swing cone and inspect twist separately. Check neck clearance at the socket rim and retention through the opening. Distinguish preview limits from physical stops. A spherical pair alone does not constrain twist.
+   - Revolute hinge: choose an axis and angular interval. Generate an integral axle on one body and a surrounding knuckle on the other.
+   - Size both designs from the attachment volume, minimum walls, chosen gaps and build direction. Report infeasible choices with reasons and retain the last valid design.
+3. Sweep moving geometry over the requested range to estimate relief, allowing for clearance. Use conservative bounds between samples or label uncovered intervals. Protect attachment walls and untouched regions. Show removed material, added solids and affected volume before confirmation. Offer a smaller range, new axis, different print orientation or larger model when infeasible.
+4. Join each joint feature to its own body. Verify connectivity, retention, gaps and independent movement. Flag unsupported islands, difficult bridges, first-layer gap closure and inaccessible supports. Recheck all joints when changing build orientation. Drag the foot in 3D about the joint centre, adjust twist, scrub, play, reverse and reset. Orbit independently, hide parts, isolate and inspect in section. Repeat on another leg and check interactions.
+5. Save, reopen and undo. Export one STL in the chosen print pose with separate watertight shells in their correct relative positions. Never union moving parts or export the current animation frame by accident. Include slicer guidance for checking gaps and avoiding trapped supports.
+
+Exit test: demonstrate forward/backward and outward/inward leg motion. Sample the interior and boundary of the swing cone at several twist angles, including combined poses. Switch to a hinge on the same leg and undo. Reopen a saved design, change the range and clearance, regenerate and reimport the single STL. Verify shell separation, relative positions and measured gaps. Separately record slicer inspection, the fit sample and whether the printed leg moves through the requested range and stays captive. Guide: docs/articulation.md.
+
+### 1.1. Selection refinements
+
+Build both tools on the editable selection used by Cut plane. Keep edits reversible until the user confirms the proposed separation.
+
+1. Brush adds or removes surface regions. Preview the inferred boundary and allow manual corrections.
+2. Smart select starts from a click on the leg and searches for a nearby narrowing. Preview the candidate boundary and let the user refine or replace it if ambiguous.
+
+Exit test: select a leg with Smart select, correct the selection with Brush and adjust the separation with Cut plane. Verify that adjacent legs remain intact and that undo restores each previous selection. Extend docs/articulation.md.
+
+### 2. Editable mechanisms and standard components
+
+Add sliding joints, rigid mounts, linked rotations and linear drives. Support dragging a driver with dependent poses updated deterministically. Diagnose missing grounding, contradictory constraints and unsupported loops. Add joint variants with explicit compatibility checks when swapping types.
+
+Build a revisioned catalog of pins, machine screws, bolts with nuts, self-tapping screws, bearings, motors and servos. Each entry includes a dimensional source, variant, simplified solid, interfaces, mounting holes, clearance and tool access volumes, and purchase description. Distinguish verified dimensions from user-defined envelopes. Generate mating seats and hardware counts. Test replacing a bearing or motor and updating the shaft, mounts and bill of materials. Guides: docs/motion.md and docs/hardware.md.
+
+### 3. Functional diagrams and synthesis
+
+Let users connect a grounded input to an output, specifying motion type, axis, direction, speed ratio or stroke, space limits and locked dimensions. Ask for missing requirements. Enumerate supported templates, reject impossible candidates with reasons and rank feasible choices by fit, requested accuracy and part count. Show achieved values and alternatives. Allow manual edits and re-solving around locked parameters.
+
+- Reducer example: request a 3:1 reduction, select spur gear tooth counts, module, centre distance, shafts and bearings. Check direction, tooth geometry, backlash, shaft spacing and supports. Verify three input turns give one output turn in the displayed direction.
+- Press example: convert rotation to guided translation with a lead screw. Derive travel from lead and turns, provide end limits and check guide clearance. Verify stroke and reversal.
+
+Exit test: change the ratio or stroke, lock an incompatible dimension, explain the conflict and recover without losing edits. Guide: docs/mechanisms.md.
+
+### 4. Housing and production package
+
+Generate a split shell and lid around fixed parts and motion envelopes with configurable margins, walls, seams, fasteners, bearing supports, shaft exits, cable openings and service access. Let users edit faces and openings. Recheck lid removal, tool access, mounting and motion after any upstream change. Test a housed reducer and deliberately obstruct its output. Export the current parts, purchases, assembly order and unresolved warnings together. Guide: docs/housing.md.
+
+## Validation across milestones
+
+- Separate design errors, manufacturing warnings and unverified conditions. Identify parts, parameters and failing poses. Offer a direct edit or jump to the pose. Block invalid solid exports and stale builds. Preserve the editable project on failure.
+- Use bounding volumes to shortlist pairs, then mesh or solid checks for interference and minimum gaps. Allow intended contact only at specified interfaces. Show sampled ranges and resolution. Test collisions between endpoints and between independently driven parts. State which combinations were checked.
+- Test geometry with small known solids, degenerate cuts, narrow roots, tolerance boundaries and unit conversion. Test transforms, solver results, undo, migrations, worker cancellation and export round trips. Run type checks, lint, unit tests, production build and browser smoke tests including offline reload. Track large-file benchmarks separately.
+- Record print profile, material, orientation and measured fit for physical tests. Never infer print success, strength or safe operating loads from animation alone.

@@ -1,0 +1,103 @@
+.section,
+p,
+#detail {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+#name {
+  overflow-wrap: anywhere;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+}
+#info {
+  font-variant-numeric: tabular-nums;
+}
+p {
+  margin: 6px 0;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+.actions .primary {
+  flex: 1;
+}
+#result {
+  margin-block: 10px;
+}
+#result.warning {
+  color: var(--warn);
+}
+#preset {
+  margin-block-start: 10px;
+}
+@media (max-width: 520px) {
+  .section {
+    display: none;
+  }
+  .topbar {
+    gap: 4px;
+  }
+  .topbar button {
+    padding-inline: 8px;
+  }
+}
+summary {
+  cursor: pointer;
+  color: var(--accent-strong);
+  margin: 8px 0;
+}
+#playback h2 {
+  margin-block-start: 14px;
+}
+#playback .actions {
+  margin-block: 8px;
+  flex-wrap: wrap;
+}
+
+.spacer {
+  flex: 1;
+}
+#playback .actions .btn {
+  flex: 1;
+  white-space: nowrap;
+}
+#focus {
+  color: var(--accent-strong);
+}
+#joint[inert] {
+  opacity: 0.65;
+}
+
+#sizing .actions {
+  margin-block-start: 8px;
+}
+#sizing .btn {
+  flex: 1;
+}
+#limb {
+  margin-block-end: 8px;
+}
+#fit.warning {
+  color: var(--warn);
+}
+
+#active {
+  width: 100%;
+  background: var(--panel);
+  color: var(--text);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#assembly .actions {
+  margin-block: 8px;
+}
+#assembly button {
+  flex: 1;
+}
+#history {
+  margin-block-end: 8px;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-accent="cyan">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#1c2026" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" />
+    <title>Demiurge · Assembly</title>
+  </head>
+  <body class="kit-app">
+    <header class="topbar">
+      <img width="32" height="32" src="./icon.svg" alt="" />
+      <span class="brand">Demiurge</span><span class="section">Assembly</span><span class="spacer"></span>
+      <button class="btn" id="load">Open project</button>
+      <button class="btn" id="save" disabled>Save project</button>
+      <button class="btn" id="sample">Example</button>
+      <button class="btn primary" id="open">Open STL</button>
+    </header>
+    <div class="workspace">
+      <main class="view" id="view">
+        <canvas id="canvas" aria-label="Assembly view"></canvas>
+        <div class="chips">
+          <button class="chip" id="iso">Iso</button>
+          <button class="chip" id="top">Top</button>
+          <button class="chip" id="bottom">Bottom</button> <button class="chip" id="front">Front</button>
+          <button class="chip" id="side">Side</button>
+        </div>
+        <div id="progress" class="view-progress" hidden></div>
+        <span id="status" class="view-status" role="status"></span>
+        <button id="sheetOpen" class="sheet-open" aria-controls="panel" aria-expanded="false">Cut plane</button>
+      </main>
+      <aside id="panel" class="panel">
+        <button id="sheetClose" class="sheet-handle" aria-label="Close settings"></button>
+        <section class="card">
+          <h2 id="name">Example link</h2>
+          <div id="info"></div>
+          <p id="detail"></p>
+          <div id="sizing" hidden>
+            <div class="actions">
+              <button class="btn" id="scale1">Original · 1×</button><button class="btn" id="scale2">Enlarge · 2×</button>
+            </div>
+            <p>Resizing resets the cut. Joint dimensions and clearances stay in millimetres.</p>
+          </div>
+        </section>
+        <section class="card" id="sixExample" hidden>
+          <h2>Scarab example</h2>
+          <p>
+            Six recessed ball joints with 0.30 mm clearance. Travel is ±8° for the front and middle pairs and ±5° for the rear pair. Swing
+            relief trims the middle and rear legs. At 2× there is more space for the sockets.
+          </p>
+          <button class="btn primary wide" id="six">Build all six legs</button>
+        </section>
+        <section class="card" id="assembly" hidden>
+          <h2>Assembly</h2>
+          <select id="active" aria-label="Selected joint"></select>
+          <div class="actions"><button class="btn" id="add">Add joint</button><button class="btn" id="mirror">Mirror across X</button></div>
+          <div class="actions"><button class="btn" id="remove">Remove joint</button><button class="btn" id="restAll">Rest all</button></div>
+          <button class="btn primary wide" id="play">Play motion</button>
+          <p>Blue marks the selected part. Select another moving part to adjust its pose.</p>
+        </section>
+        <section class="card" id="cutCard">
+          <details id="cutDetails" open>
+            <summary>Cut plane</summary>
+            <p>Click the model to place the plane. Drag to orbit.</p>
+            <div id="controls"></div>
+            <button class="btn wide" id="preset" hidden>Use scarab leg example</button>
+          </details>
+        </section>
+        <section class="card" id="joint" hidden>
+          <h2>Print-in-place joint</h2>
+          <p>The blue part moves. Check the joint before exporting.</p>
+          <div id="jointControls"></div>
+          <details>
+            <summary>Placement</summary>
+            <div id="placement"></div>
+          </details>
+          <details>
+            <summary>Calibrate clearance</summary>
+            <p>Try this gap on a 22 × 10 × 8 mm sample before printing the model. The stem is horizontal and the hinge axis is vertical.</p>
+            <button class="btn wide" id="coupon">Download fit sample · STL</button>
+          </details>
+          <button class="btn primary wide" id="build">Preview joint</button>
+          <div id="playback" hidden>
+            <h2>Motion</h2>
+            <div id="motion"></div>
+            <div class="actions">
+              <button class="btn" id="rest">Rest pose</button><button class="btn" id="isolate">Isolate moving part</button
+              ><button class="btn" id="focus">Focus joint</button>
+            </div>
+            <p>Only sampled poses are checked. Inspect supports and gaps in your slicer.</p>
+          </div>
+        </section>
+        <section class="card" id="actions">
+          <div class="actions" id="history" hidden>
+            <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button
+            ><button class="btn" id="back" hidden>Discard edits</button>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="cut" disabled>Test cut</button>
+            <button class="btn" id="reset" disabled>Reset</button>
+            <button class="btn" id="cancel" hidden>Cancel</button>
+          </div>
+          <p id="result" role="status">Test a separation before adding a joint.</p>
+          <p id="fit" hidden></p>
+          <button class="btn wide" id="limb" hidden>Download moving part + socket · STL</button>
+          <button class="btn wide" id="export" disabled>Download test cut · STL</button>
+        </section>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

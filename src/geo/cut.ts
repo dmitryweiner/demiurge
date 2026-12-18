@@ -1,0 +1,110 @@
+import { articulate } from './joint';
+import type { Manifold } from 'manifold-3d';
+import { CsgScope, fromManifold, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
+import { isValidMesh } from 'maker-kit/3d/mesh';
+import { encodeSTL, parseSTL } from 'maker-kit/3d/stl';
+import { assessExport, validateMesh } from 'maker-kit/3d/validate';
+import type { Plane, Preview, Joint } from '../worker/protocol';
+
+export function openBody(api: CsgApi, data: ArrayBuffer): Manifold {
+  const mesh = parseSTL(data);
+  if (!isValidMesh(mesh)) throw new Error('Invalid coordinates in this STL.');
+  const body = toManifold(api, mesh);
+  const pieces = body.decompose();
+  for (const part of pieces) part.delete();
+  if (pieces.length !== 1 || body.volume() <= 0) {
+    body.delete();
+    throw new Error('Choose one closed, outward-facing solid for this cut test.');
+  }
+  return body;
+}
+
+/** A small link with two different bosses for an offline trial cut. */
+export function sample(api: CsgApi) {
+  const scope = new CsgScope();
+  try {
+    const ring = (x: number, r: number) => {
+      const disc = scope.keep(api.Manifold.cylinder(9, r, r, 96, true));
+      return scope.keep(disc.translate([x, 0, 0]));
+    };
+    const a = ring(-27, 15),
+      b = ring(27, 11);
+    const link = scope.keep(api.Manifold.cube([54, 14, 7], true));
+    const outer = scope.keep(api.Manifold.union([a, b, link]));
+    return outer.subtract(scope.keep(ring(-27, 8).add(ring(27, 5))));
+  } finally {
+    scope.dispose();
+  }
+}
+
+export function preview(body: Manifold, pieces: Manifold[], removed = 0): Preview {
+  const parts = pieces.map((piece) => {
+    if (piece.numTri() < 80000) return fromManifold(piece);
+    const proxy = piece.simplify(0.08);
+    try {
+      return fromManifold(proxy.isEmpty() ? piece : proxy);
+    } finally {
+      proxy.delete();
+    }
+  });
+  return { parts, triangles: body.numTri(), removed, bounds: body.boundingBox() };
+}
+
+export function evaluateCut(api: CsgApi, source: Manifold, p: Plane, save: true | 'limb', j?: Joint): ArrayBuffer;
+export function evaluateCut(api: CsgApi, source: Manifold, p: Plane, save: false, j?: Joint): Preview;
+export function evaluateCut(api: CsgApi, source: Manifold, p: Plane, save: boolean | 'limb', j?: Joint): Preview | ArrayBuffer {
+  const scope = new CsgScope();
+  try {
+    const { sorted, cut, removed } = separate(api, scope, source, p);
+    const assembly = j ? articulate(api, scope, p, j, sorted) : undefined;
+    if (save === 'limb' && !assembly) throw new Error('Preview a joint before exporting a limb.');
+    const result = save === 'limb' && assembly ? assembly.limbTest() : assembly ? scope.keep(api.Manifold.compose(assembly.parts)) : cut;
+    if (!save) return { ...preview(result, assembly?.parts ?? sorted, removed), joint: assembly?.info };
+    if (assembly?.info.blocked.length) throw new Error('Reduce the travel before exporting.');
+    return writeSolid(result, j ? j.type + ' joint' : 'test cut');
+  } finally {
+    scope.dispose();
+  }
+}
+
+/** Both halves rest on the bed. Keep the neck horizontal for comparable prints. */
+export function coupon(api: CsgApi, type: Joint['type'], gap: number, recessed = false) {
+  const scope = new CsgScope();
+  try {
+    const solid = scope.keep(scope.keep(api.Manifold.cube([22, 10, 8], true)).translate(-1, 0, 4));
+    const centre = { x: 0, y: 0, z: 4 };
+    return evaluateCut(api, solid, { ...centre, width: 12, height: 10, gap: 0.3, tilt: 0, turn: 0 }, true, {
+      ...centre,
+      type,
+      recessed,
+      gap,
+      range: 8,
+      roll: 0,
+      swap: false,
+    });
+  } finally {
+    scope.dispose();
+  }
+}
+export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plane) {
+  const slab = scope.keep(api.Manifold.cube([p.gap, p.width, p.height], true));
+  const rotated = scope.keep(slab.rotate(0, p.tilt, p.turn));
+  const tool = scope.keep(rotated.translate([p.x, p.y, p.z]));
+  const cut = scope.keep(source.subtract(tool));
+  if (cut.status() !== 'NoError') throw new Error('The cut failed. Adjust the plane or check the source mesh.');
+  const removed = source.volume() - cut.volume();
+  if (removed <= 1e-8) throw new Error('The plane misses the model. Move it inside the part.');
+  const pieces = cut.decompose().map((part) => scope.keep(part));
+  if (pieces.length === 1) throw new Error('Still connected. Increase the cutting area or move the plane.');
+  if (pieces.length !== 2 || pieces.some((part) => part.volume() <= 0))
+    throw new Error('Expected two solid parts. Resize the plane to avoid extra fragments.');
+  const sorted = pieces.toSorted((a, b) => b.volume() - a.volume());
+
+  return { sorted, cut, removed };
+}
+export function writeSolid(result: Manifold, name: string) {
+  const mesh = fromManifold(result);
+  const report = assessExport(validateMesh(mesh), true);
+  if (report.blockers.length) throw new Error('The cut mesh failed validation. Adjust the cut.');
+  return encodeSTL(mesh, { brand: 'Demiurge', name });
+}
