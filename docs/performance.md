@@ -1,8 +1,23 @@
 # Large mesh experiment
 
-## Initial 1× benchmark
+## Six-leg assembly at 2× (2026-12-18)
 
-Measured on an Apple M1 Max with 32 GB RAM, Chromium 156.0.8078.4 headless, production build. Reproduce with `npm run smoke -- --preview --scarab --shots`. Times below are single-run worker durations. They exclude file selection, browser download and final painting.
+Measured on an Apple M1 Max with 32 GB RAM, Chromium 156.0.8078.4 headless, local production build at commit `ce8c404`. These are single-run job durations from the status line. They exclude selecting the file, final painting and writing the download to disk.
+
+| Action                                                    |    Time |
+| --------------------------------------------------------- | ------: |
+| Open the original STL at 1×                               |  4.19 s |
+| Reload with **Enlarge · 2×**                              |  4.04 s |
+| **Build all six legs** including sampled collision checks | 45.96 s |
+| **Download assembly · STL** using the cached assembly     |  3.49 s |
+
+The export contained 2,208,344 triangles and matched the archived 2× STL byte for byte. The worker reuses evaluated solids for export and appended joints. Editing an earlier joint rebuilds from the source. A cached export time is not a rebuild time.
+
+For the same sequence, use the buttons above and read the status after each action. The automated version is `npm run smoke -- --preview --six --shots`. Run the [local geometry tests](../README.md#testing) separately to reimport both scales. At each scale, the geometry tests found one fixed and six moving solids with approximately 0.298 mm minimum clearance between the fixed body and each leg at rest.
+
+## Historical 1× benchmark
+
+Measured on the same hardware and browser before the recessed socket and multi-joint cache. The current `--scarab` scenario switches to 2× and mirrors the front leg. It no longer reproduces this sequence. Times below are single-run worker durations. They exclude file selection, browser download and final painting.
 
 | Operation                              | Worker time | Main thread long tasks in the surrounding test interval |
 | -------------------------------------- | ----------: | ------------------------------------------------------- |
@@ -21,10 +36,10 @@ A PerformanceObserver recorded tasks of 50 ms or longer. Intervals include brows
 - At 0.30 mm nominal clearance and ±8° travel the ball and hinge geometries each yielded two connected solids. The browser ball export had 2,171,768 triangles. The optional large-file test parses both exports again and measures the gap.
 - The worker holds a full-resolution solid and uses a 0.08 mm simplification tolerance for display pieces with at least 80,000 triangles. The original scarab preview contained 49,836 triangles in the initial geometry probe. The kit handles camera and framing. The app draws movable indexed meshes under the viewer model using worker-computed normals for large parts.
 
-## Recessed joint at 2×
+## Historical single recessed joint at 2×
 
-The updated browser test resizes before cutting. A production run took 3.79 s for the cut, 11.54 s for joint preview and 11.14 s for the complete export (2,186,742 triangles). The separate moving part and socket export contained 111,206 triangles. Both received the same prescribed clearance.
+This intermediate benchmark resized before cutting and exported one joint before caching was introduced. A production run took 3.79 s for the cut, 11.54 s for joint preview and 11.14 s for the complete export (2,186,742 triangles). The separate moving part and socket export contained 111,206 triangles. Both received the same prescribed clearance.
 
 ## Remaining measurements
 
-Measure peak memory, input-to-frame latency, and GPU upload cost on representative devices. Investigate the observed long tasks before promising smooth interaction. Compare full-resolution picking against refinement of a proxy hit on the source. The assembly worker now retains the last evaluated parts and reuses them for export or when appending another joint. Changing earlier steps rebuilds from the immutable source.
+Measure peak memory, input-to-frame latency, and GPU upload cost on representative devices. Investigate the observed long tasks before promising smooth interaction. Compare full-resolution picking against refinement of a proxy hit on the source.
