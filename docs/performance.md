@@ -2,9 +2,9 @@
 
 ## Live cut preview
 
-During [cut placement](articulation.md#position-the-cut-in-3d), the viewer colours the sides immediately. A separate worker caches the display mesh and reuses its rotated copy while the plane slides. It computes the clipped outline, fill and approximate area. The viewer ignores results from earlier placements. The model worker keeps the full-resolution solid for **Test cut**, Brush, joint checks and export.
+During [cut placement](articulation.md#position-the-cut-in-3d), the viewer colours the sides immediately. A separate worker caches the display mesh and reuses its rotated copy while the plane slides. It computes the clipped outline, fill and approximate area. The viewer ignores results from earlier placements. The model worker keeps the full-resolution solid for **Smart select** verification, **Test cut**, Brush, joint checks and export.
 
-Run `npm run smoke -- --preview` to check the example section and controls. With the [local scarab](../README.md#testing), add `--scarab --shots` to capture the focused 2× section in `shots/leg-section.png`. The timings below predate the live section. They do not measure drag latency.
+Run `npm run smoke -- --preview` to check the example section and controls. With the [local scarab](../README.md#testing), add `--scarab --shots` to capture the 1× suggestion in `shots/smart-leg.png` and the focused 2× preset in `shots/leg-section.png`. The test drags the focused frame and restores it with Escape before checking the split. The worker timings below do not measure drag latency.
 
 ## Smart select on the scarab
 

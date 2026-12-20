@@ -4,9 +4,9 @@
 
 Demiurge adds independent print-in-place ball joints and hinges to a closed STL. It runs entirely in the browser. See the [implementation checkpoint and next increment](plans/PLAN-MAIN.md#implementation-checkpoint) for current scope, print results and open work.
 
-Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. Choose **Example** to try the built-in link without an STL. Switch to **Top**, choose [Smart select](docs/articulation.md#smart-select) and click the outer rim of the smaller right ring to suggest a cut across the bridge. [Position the cut in 3D](docs/articulation.md#position-the-cut-in-3d) by dragging the orange frame with the mouse. Drag outside the frame and handles to orbit. The coloured section shows where the plane crosses the model. Choose **Test cut** to check the split and enable Brush.
+Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. Choose **Example** to try the built-in link without an STL. Switch to **Top**, choose [Smart select](docs/articulation.md#smart-select) and click the solid band on the far right of the smaller ring. The suggested cut should cross the bridge with a section of about 98 mm². With **Handles** on, [drag the orange frame](docs/articulation.md#rotate-and-move-the-plane) with the mouse to reposition it. Drag outside the frame and handles to orbit. The coloured section shows where the plane crosses the model. Choose **Test cut** to check the split and enable Brush.
 
-For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. Use **Open project** to resume a saved `.demiurge` assembly.
+For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. To resume later, choose **Save project** after a successful joint preview and reopen the `.demiurge` file with **Open project**. Unsaved drafts are lost on reload.
 
 - [Multiple joints, the six-leg scarab and saved projects](docs/assembly.md)
 - [Smart select, manual marks, refining the cut with Brush and inspecting motion](docs/articulation.md)
@@ -25,12 +25,12 @@ Run `npm run check` for type checking, lint, formatting and unit tests. Install 
 
 The standard suite uses small fixtures. The browser tests cover the section area, frame dragging, rotation rings, movement along the cut normal, surface marks, Smart select, Brush and reopening saved cuts. For large-model checks, place the original `scarab2.stl` at the repository root. Run the following separately to limit peak memory. Omit `--shots` if screenshots are unnecessary.
 
-| Command                                            | Coverage                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Smart select, mark, brush, ball and hinge at 1× and recessed front-leg samples at both sizes                  |
-| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                                             |
-| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×                       |
-| `npm run smoke -- --preview --scarab --shots`      | Cancel and retry, 1× Smart select, 2× preset, section and focus, first joint, socket sample and mirrored pair |
-| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                                        |
+| Command                                            | Coverage                                                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Smart select, mark, brush, ball and hinge at 1× and recessed front-leg samples at both sizes                 |
+| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                                            |
+| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×                      |
+| `npm run smoke -- --preview --scarab --shots`      | Cancel and retry, 1× Smart select, 2× preset, focused frame drag and Escape, socket sample and mirrored pair |
+| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                                       |
 
 The large-file tests normally leave the existing print files untouched. See [local samples and regeneration](docs/print-in-place.md#local-samples-and-regeneration).

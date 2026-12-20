@@ -31,9 +31,10 @@ The mint fill with a white outline shows the solid inside the orange frame at th
 
 ### Rotate and move the plane
 
-- With **Handles** on, move the mouse over the orange outline or anywhere inside it. When the hand cursor appears, drag with the left button. The frame moves parallel to the screen at the depth of the point you grabbed. Its angles, size and moving point stay fixed. The three numbers show the centre X, Y and Z in millimetres. A single click still places the centre on the model surface.
+- With **Handles** on, move the mouse over the orange outline or inside the frame, clear of the rings and arrows. When the hand cursor appears, drag with the left button. The frame moves parallel to the screen at the depth of the point you grabbed. Its angles, size and moving point stay fixed. The three numbers show the centre X, Y and Z in millimetres. A single click still places the centre on the model surface.
 - Drag a ring or its letter to rotate about the corresponding model axis through the frame centre. Red controls X, green Y and blue Z. **Spin X**, **Tilt Y** and **Turn Z** give the equivalent angles in degrees, applied in that order. After a compound rotation, dragging one ring can change several fields. Changing **Spin X** alone rotates the rectangle about its normal and leaves the hinge roll unchanged.
-- Drag either gold arrow to move the cut along its current normal. **−1 mm** and **+1 mm** step along the same line. When looking straight down the normal, drag vertically or use the buttons. Hold Shift while dragging for finer control. Press Escape during a drag to restore its starting position.
+- Drag either gold arrow to move the cut along its current normal. **−1 mm** and **+1 mm** step along the same line. When looking straight down the normal, drag vertically or use the buttons.
+- Hold **Shift** while dragging the frame, a ring or an arrow for one-fifth of the usual movement. Press **Escape** before releasing the mouse to restore the starting position and angles.
 - **Focus cut** frames the cut for closer inspection. **Full view** returns to the whole model. Drag outside the frame and handles to orbit. Turn **Handles** off to orbit anywhere or reach a surface under a ring. Touch gestures on the model still orbit and zoom. Marking a point temporarily hides the handles.
 
 Try **Example** with width 8 mm and height 15 mm. At the default position, the section covers 56 mm² and leaves a bridge. Set **Spin X** to 90° to cover the full 14 × 7 mm cross-section. The area changes to 98 mm². Choose **Test cut** to verify the separation.
@@ -55,7 +56,7 @@ The translucent cursor shows a spherical brush with a radius of 0.5–10 mm. A s
 
 The brush can reach through thin walls. Use a small radius near other features and inspect the result from both sides. The worker rejects strokes that touch disconnected regions of the original body, leave extra fragments or invalidate a moving point. A rejected stroke leaves the last successful split available. Zoom in, move more slowly or try a smaller radius. If a stroke misses the other part, move closer to the rim or increase the radius.
 
-Strokes stay at their model coordinates when you adjust the plane. **Test cut** replays them against the new split. If a stroke no longer fits, undo it or clear the strokes and paint again. Use a moving point to keep the same body selected across volume changes. **Swap parts** exchanges the roles of the two finished shapes.
+Strokes stay at their model coordinates when you adjust the plane. **Test cut** replays them against the new split. If a stroke no longer fits, undo it or clear the strokes and paint again. Use a moving point to keep the same body selected across volume changes. For an unmarked cut, **Swap parts** exchanges the roles of the two finished shapes.
 
 ## Scarab example
 
@@ -73,7 +74,9 @@ Choose **Ball** with **Recess socket** enabled, 0.30 mm clearance and ±8° trav
 
 The mount starts at the cut centre, with the stem normal to the cut. **Placement** adjusts the mount without moving the cut. **Stem turn** rotates around Z and **Stem tilt** around local Y, in degrees. The builder points the stem toward the moving side. **Axis roll** rotates the hinge pin about the stem. For a recessed ball the pivot lies 1.85 mm plus half the cut gap behind the mount, toward the fixed part. The preview and collision checks use this pivot.
 
-Reopen **Cut plane** to adjust a draft. The position and orientation follow the cut until you edit them. Changing a mount coordinate keeps the three coordinates together. Editing a stem angle or hinge roll keeps the orientation. The point or manual swap survives another **Test cut**. **Align mount with cut** centres the mount, follows **Turn Z** and **Tilt Y** and resets roll to zero. **Spin X** only changes the cut frame.
+After **Test cut**, the split replaces the frame and hides **Smart select**. To adjust a draft, expand **Cut plane** and change a numeric field. This restores the frame and the search button. To return without changing the plane, choose **Move mark** (or **Mark moving part**), then **Cancel marking**. Run **Test cut** again before brushing or previewing the joint.
+
+The mount position and orientation follow the cut until you edit them. Changing a mount coordinate keeps the three coordinates together. Editing a stem angle or hinge roll keeps the orientation. The point or manual swap survives another **Test cut**. **Align mount with cut** centres the mount, follows **Turn Z** and **Tilt Y** and resets roll to zero. **Spin X** only changes the cut frame.
 
 For an accepted joint choose **Edit cut**. This keeps its mount and axes even if they originally followed the plane. Run **Test cut**, then **Preview joint** to check and accept the change. If the mount no longer fits, adjust **Placement**, align it with the new cut or **Discard edits** to recover the previous assembly. **Reset cut** restores the default plane and joint settings and clears the mark, manual swap and brush strokes in the draft. **Reset assembly** removes all joints in one undoable step.
 

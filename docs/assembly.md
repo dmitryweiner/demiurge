@@ -18,7 +18,7 @@ At 2× all six sockets fit inside the original profile. At 1× each socket adds 
 
 ## Build a custom assembly
 
-- Start with [one joint](articulation.md). **Test cut** and brush strokes edit a draft. A successful **Preview joint** adds the change to the assembly history.
+- Start with [one joint](articulation.md). **Smart select**, **Test cut** and brush strokes edit a draft. **Undo suggestion** restores the draft from before the search. A successful **Preview joint** adds the change to the assembly history.
 - **Mirror across X** reflects the cut, moving point, brush strokes, mount and axes across the STL plane X = 0. Both joints are independently editable. If the reflected selection misses an asymmetric surface, use **Add joint** and select it manually.
 - **Add joint** starts a new cut on the remaining fixed body. The starting plane reflects the selected cut and has no moving point or brush strokes. Adjust it manually or use [Smart select](articulation.md#smart-select) on the fixed body. Use **Test cut**, inspect the blue part and choose **Preview joint**. Chains with one moving part attached to another are outside the current model.
 - **Swing relief** on a recessed socket trims the outside of the moving root when the selected travel would bring that edge toward the fixed face. The tool reports additional volume removed. Inspect the preview for thin walls. A successful test does not guarantee printability.

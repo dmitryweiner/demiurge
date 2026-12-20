@@ -16,15 +16,17 @@ As of 2026-12-20, Phase 0 demonstrated feasibility and Phase 1 is in progress. [
 
 ### Verification
 
-For frame dragging, `npm run check` passed with 65 tests and 5 optional large-model tests skipped. Unit tests cover an off-centre grab in a shifted perspective view, edge-on picking and coordinate limits. Production Chromium checks cover drag, Shift precision, Escape, section updates, orbit outside the frame and the existing handles. The local scarab run also dragged the focused 2× front-leg frame and restored it with Escape before testing the cut.
-
-The [Smart select release](https://github.com/dmitryweiner/demiurge/commit/f4035fd7b434f13f0d7498a480c595dd7b25faa0) passed [CI and Pages](https://github.com/dmitryweiner/demiurge/actions/runs/50598042535). New geometry tests cover curved roots, two competing necks, uniform bars, adjacent limbs and a second selection on the remaining fixed body. The production Chromium suite covered cancellation, failed and successful picks, plane edits, Brush, undo, redo, discard, project reload, phone controls and offline operation.
-
-The separate `SCARAB=1` suite passed all three tests. The local `--preview --scarab --shots` run covered a [1× Smart select and Test cut](../docs/performance.md#smart-select-on-the-scarab) and the 2× preset and mirrored pair. The new selection has no physical print result. See [test commands](../README.md#testing).
+- **Published UI.** [Frame dragging](https://github.com/dmitryweiner/demiurge/commit/edde512358f4432ef174c7f2256b48f0c2468471) passed [CI and Pages](https://github.com/dmitryweiner/demiurge/actions/runs/50599109100). The previous [Smart select release](https://github.com/dmitryweiner/demiurge/commit/f4035fd7b434f13f0d7498a480c595dd7b25faa0) also passed [CI and Pages](https://github.com/dmitryweiner/demiurge/actions/runs/50598042535). Both interactions were checked on the published site.
+- **Documentation review.** Checked local Markdown links and anchors, UI labels, project versions, test commands and local sample filenames. `npm run check` passed with 65 tests and 5 optional large-model tests skipped. `npm run smoke -- --preview` passed in Chromium, including cancellation, frame dragging, Shift, Escape, orbit, Brush, undo, redo, discard, project reload, phone controls and offline use.
+- **Separate large-model checks.** The earlier `SCARAB=1` run passed all three tests. The frame release’s `--preview --scarab --shots` run covered [1× Smart select and Test cut](../docs/performance.md#smart-select-on-the-scarab), dragging and restoring the focused 2× preset, then building and exporting the mirrored pair. The Smart select placement has no physical print result. See [test commands](../README.md#testing).
 
 ### Suggested next increment
 
-Evaluate Smart select on more attachment shapes and pick positions. Some nearby clicks on the front leg gave no clear match. Compare finer local sampling with the current 13 orientations, including the cost of full-resolution checks. Keep the manual fallback and avoid cutting through adjacent legs. Separately, the next Phase 1 print work is to check the 2× middle and rear samples and record their fit.
+Investigate how reliably **Smart select** finds the same attachment from nearby clicks. At 1× in **Top**, a mark near (17.9, −29.5, −0.1) mm on the right front leg produced a usable split. A mark near (17.3, −25, 0.4) mm gave no clear candidate. These are rounded display coordinates. Re-pick the surface for each trial.
+
+Start with the [search and validation logic](../src/geo/smart.ts) and [synthetic fixtures](../src/geo/smart.test.ts). Compare finer local sampling against the current 13 orientations and time the full-resolution checks. Keep the draft intact on ambiguity and verify that adjacent legs remain untouched. For manual corrections, see [frame controls](../docs/articulation.md#rotate-and-move-the-plane) and [returning from a test cut](../docs/articulation.md#placement-and-checks).
+
+Separately, the next suggested print trials are the [2× middle and rear samples](../docs/print-in-place.md#local-samples-and-regeneration). Record the print settings and observed fit.
 
 ## Product
 
