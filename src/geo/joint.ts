@@ -26,13 +26,17 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
   const sphere = (r: number) => keep(api.Manifold.sphere(r, 48));
   const cylinder = (r: number, h: number) => keep(api.Manifold.cylinder(h, r, r, 64, true));
   const gap = j.gap;
+  const cutBox = (depth: number, center: number) => {
+    const slab = box(depth, p.width, p.height, center);
+    return p.spin ? keep(slab.rotate(reverse ? -p.spin : p.spin, 0, 0)) : slab;
+  };
   // A full-width relief slab can shear off painted material behind the plane.
   // Leave the perimeter intact on brushed cuts and check its travel explicitly.
   function rootRecess(depth: number, radius: number) {
-    if (!p.strokes?.length) return world(box(depth, p.width, p.height, depth / 2));
+    if (!p.strokes?.length) return world(cutBox(depth, depth / 2));
     const bore = keep(cylinder(radius, depth + radius).rotate(0, 90, 0));
     const center = (depth - radius) / 2;
-    const bounded = box(depth + radius, p.width, p.height, center);
+    const bounded = cutBox(depth + radius, center);
     return world(keep(keep(bore.translate(center, 0, 0)).intersect(bounded)));
   }
   let fixed: Manifold, moving: Manifold;
@@ -60,7 +64,7 @@ export function articulate(api: CsgApi, scope: CsgScope, p: Plane, j: Joint, sor
       const limit = originX + reach * Math.tan(radians);
       if (limit > start) {
         const taper = keep(keep(keep(api.Manifold.cylinder(limit - originX, 0, reach, 96)).rotate(0, 90, 0)).translate(originX, 0, 0));
-        const wedge = keep(box(limit, p.width, p.height, limit / 2).subtract(taper));
+        const wedge = keep(cutBox(limit, limit / 2).subtract(taper));
         trimmed = keep(trimmed.subtract(world(wedge)));
       }
     }

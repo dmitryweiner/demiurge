@@ -8,6 +8,7 @@ export interface Stroke {
 }
 export const brushLimits = { min: 0.5, max: 10, points: 48, strokes: 64 };
 export interface Plane {
+  spin?: number;
   mark?: Mark;
   strokes?: Stroke[];
   x: number;
@@ -39,6 +40,7 @@ export interface Mount {
 const reflect = (turn: number) => (turn >= 0 ? 180 : -180) - turn;
 export function mirror({ plane, joint }: Mount): Mount {
   const cut = { ...plane, x: -plane.x, turn: reflect(plane.turn) };
+  if (plane.spin) cut.spin = -plane.spin;
   if (plane.mark) cut.mark = [-plane.mark[0], plane.mark[1], plane.mark[2]];
   if (plane.strokes) cut.strokes = plane.strokes.map((s) => ({ ...s, points: s.points.map(([x, y, z]) => [-x, y, z]) }));
   const mount = { ...joint, x: -joint.x, roll: joint.roll === 0 ? 0 : -joint.roll };
@@ -158,12 +160,19 @@ function isStroke(s: unknown): s is Stroke {
     s.points.every(isMark)
   );
 }
-function isPlane(p: unknown): p is Plane {
+export function isPlane(p: unknown): p is Plane {
   if (!p || typeof p !== 'object') return false;
+  if ('spin' in p && !Number.isFinite(p.spin)) return false;
   if ('mark' in p && !isMark(p.mark)) return false;
   if ('strokes' in p && (!Array.isArray(p.strokes) || p.strokes.length > brushLimits.strokes || !p.strokes.every(isStroke))) return false;
   return (
     ['x', 'y', 'z', 'width', 'height', 'gap', 'tilt', 'turn'].every((k) => Number.isFinite(Reflect.get(p, k))) &&
     ['width', 'height', 'gap'].every((k) => Number(Reflect.get(p, k)) > 0)
   );
+}
+
+export interface SectionJob {
+  id: number;
+  plane: Plane;
+  mesh?: Pick<SurfaceMesh, 'positions' | 'indices'>;
 }

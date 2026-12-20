@@ -4,16 +4,23 @@ import { boxMesh } from 'maker-kit/3d/mesh';
 import { createViewer } from 'maker-kit/3d/viewer';
 import type { Plane, Preview } from './worker/protocol';
 import { brushGesture, type Paint } from './brush-gesture';
+import { planeHandles } from './plane-handles';
+import { sectionView } from './section-view';
+import { orientation } from './geo/plane';
 
 export function assemblyView(
   canvas: HTMLCanvasElement,
   place: (point: THREE.Vector3, index: number) => void,
   paint: Paint,
   warn: (message: string) => void,
+  edit: (plane: Plane) => void,
 ) {
   const viewer = createViewer(canvas);
   if (!viewer) return null;
   const solid = new THREE.MeshStandardMaterial({ color: 0xc6d3de, roughness: 0.65 });
+  const handles = planeHandles(viewer, edit);
+  const section = sectionView(viewer, solid);
+  let fixed: Preview['parts'][number] | undefined;
   const accent = new THREE.MeshStandardMaterial({ color: 0x45b9d9, roughness: 0.6 });
   const secondary = new THREE.MeshStandardMaterial({ color: 0xe8ad6b, roughness: 0.6 });
   const hidden = new THREE.MeshBasicMaterial({ visible: false });
@@ -24,7 +31,7 @@ export function assemblyView(
   viewer.model.add(rims);
   const tool = new THREE.Mesh(
     new THREE.BoxGeometry(),
-    new THREE.MeshBasicMaterial({ color: 0xffa34e, transparent: true, opacity: 0.22, depthWrite: false, depthTest: false }),
+    new THREE.MeshBasicMaterial({ color: 0xffa34e, transparent: true, opacity: 0.14, depthWrite: false, depthTest: false }),
   );
   const edges = new THREE.LineSegments(
     new THREE.EdgesGeometry(tool.geometry),
@@ -83,6 +90,7 @@ export function assemblyView(
     if (hit) place(hit.point, hit.index);
   });
   let full: Preview['bounds'];
+  let cutFocused = false;
   function fit(region: Preview['bounds']) {
     // Let the kit frame the exact bounds. Use the worker normals directly on moving meshes.
     const { min, max } = region;
@@ -97,6 +105,17 @@ export function assemblyView(
   return {
     viewer,
     brush,
+    get cutFocused() {
+      return cutFocused;
+    },
+    focusCut(p?: Plane) {
+      cutFocused = !!p;
+      if (!p) fit(full);
+      else {
+        const r = Math.max(p.width, p.height) * 0.47;
+        fit({ min: [p.x - r, p.y - r, p.z - r], max: [p.x + r, p.y + r, p.z + r] });
+      }
+    },
     focus(point?: { x: number; y: number; z: number }) {
       if (!point) fit(full);
       else {
@@ -106,6 +125,8 @@ export function assemblyView(
       viewer.camera('iso');
     },
     draw(data: Preview, swap = false) {
+      cutFocused = false;
+      fixed = data.parts[0];
       rims.geometry.dispose();
       rims.geometry = new THREE.BufferGeometry();
       rims.visible = !!data.rims?.length;
@@ -144,12 +165,14 @@ export function assemblyView(
       for (const [i, part] of parts.children.entries()) part.visible = !on || i === index + 1;
       viewer.render();
     },
-    position(p: Plane, visible: boolean, showMark: boolean) {
+    position(p: Plane, visible: boolean, showMark: boolean, interactive: boolean, limit: number) {
+      handles(visible && interactive ? p : undefined, limit);
+      section(visible ? fixed : undefined, p, visible);
       marker.visible = showMark && !!p.mark;
       if (p.mark) marker.position.set(...p.mark);
       tool.visible = visible;
       tool.position.set(p.x, p.y, p.z);
-      tool.rotation.set(0, (p.tilt * Math.PI) / 180, (p.turn * Math.PI) / 180, 'ZYX');
+      tool.rotation.copy(orientation(p));
       tool.scale.set(p.gap, p.width, p.height);
       viewer.render();
     },

@@ -37,4 +37,6 @@ The worker checks rest gaps and half and full travel in both directions for hing
 
 Version 2 keeps the 32-bit little-endian header length, UTF-8 maker-kit project header (up to 4 MiB) and original STL bytes. The header records the source name, byte count, scale (1 or 2) and ordered mounts. Each mount combines a cut plane and a joint. The optional plane mark stores XYZ in scaled model millimetres. Optional joint axes store stem turn and tilt in degrees. Version 1 projects still open with volume selection, the stored swap and the original cut angles. Older app versions cannot open version 2 files. The loader checks the version, settings and payload length before rebuilding. No network service is involved.
 
-Projects containing brush strokes use version 3. The header adds the ordered stroke points and radii in scaled model millimetres and the part each stroke extends before a manual swap. The worker rebuilds the boundary from the original model. Projects without strokes still save as version 2. Use the current app to reopen version 3 files.
+Version 3 adds the ordered brush points and radii in scaled model millimetres and the part each stroke extends before a manual swap. The worker rebuilds the boundary from the original model.
+
+Version 4 adds **Spin X** in degrees to the cut plane. Earlier projects use zero spin. Mirroring reverses the spin and reflects the frame centre. Saving uses version 4 for nonzero spin, version 3 for brushed cuts without spin and version 2 otherwise. The live section, camera focus and handle visibility are temporary.

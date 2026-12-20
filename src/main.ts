@@ -15,6 +15,7 @@ import { stlFileName } from 'maker-kit/3d/stl';
 import { setupJointControls } from './joint-controls';
 import { scarabPlane, scarabMounts } from './geo/scarab';
 import { pivotFrame, pose } from './geo/motion';
+import { slidePlane } from './geo/plane';
 import { History } from 'maker-kit/core/history';
 import { mirror, type Mount, type Joint, type Job, type Plane, type Preview } from './worker/protocol';
 import { assemblyView } from './view';
@@ -52,6 +53,7 @@ let built: Preview['joint'];
 const defaultJoint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: 0.3, range: 8, swap: false };
 let joint = defaultJoint;
 let marking = false;
+let handles = true;
 let placed = false;
 let recut: { index: number; model: Preview } | undefined;
 let isolated = false;
@@ -100,6 +102,7 @@ const view = assemblyView(
     if (split && !busy) brush.paint(joint.swap, mode, radius, points);
   },
   brushWarning,
+  edit,
 );
 for (const preset of ['iso', 'top', 'front', 'side', 'bottom'] as const)
   button(preset).addEventListener('click', () => view?.viewer.camera(preset));
@@ -129,7 +132,7 @@ function range(
     max,
     step,
     unit,
-    get: (s) => s[key],
+    get: (s) => s[key] ?? 0,
     set: (s, v) => ({ ...s, [key]: v }),
     disabled: () => busy || !source,
   };
@@ -142,8 +145,9 @@ const controls = renderControls<Plane, Unit>(
     range('x', 'X', negative, positive),
     range('y', 'Y', negative, positive),
     range('z', 'Z', negative, positive),
-    range('turn', 'Turn', -180, 180, 1, 'degrees'),
-    range('tilt', 'Tilt', -90, 90, 1, 'degrees'),
+    range('turn', 'Turn Z', -180, 180, 0.1, 'degrees'),
+    range('tilt', 'Tilt Y', -90, 90, 0.1, 'degrees'),
+    range('spin', 'Spin X', -180, 180, 0.1, 'degrees'),
     range('width', 'Width', 0.1, () => limit * 2),
     range('height', 'Height', 0.1, () => limit * 2),
     range('gap', 'Cut gap', 0.05, 5, 0.05),
@@ -187,6 +191,7 @@ function alignedJoint(j: Joint): Joint {
   return next;
 }
 function startCut(next: Plane, settings = defaultJoint) {
+  if (view?.cutFocused) view.focusCut();
   brush.reset();
   marking = false;
   placed = false;
@@ -330,7 +335,12 @@ function sync() {
   if (built?.fit?.relief) text('fit').textContent += ' Swing relief removes an extra ' + built.fit.relief.toFixed(2) + ' mm³.';
   button('cancel').hidden = !busy;
   controls.sync(plane);
-  view?.position(plane, !!source && !split && !editing, !editing);
+  text('planeTools').hidden = marking || !!split;
+  button('handles').setAttribute('aria-pressed', String(handles));
+  button('focusCut').textContent = view?.cutFocused ? 'Full view' : 'Focus cut';
+  button('focusCut').disabled = busy || !source || !view;
+  for (const id of ['slideBack', 'slideForward', 'handles']) button(id).disabled = busy || !source;
+  view?.position(plane, !!source && !split && !editing, !editing, handles && !busy && !marking, limit);
 }
 function note(message: string, warn = false) {
   text('brushError').hidden = true;
@@ -507,6 +517,16 @@ button('load').addEventListener('click', async () => {
   }
 });
 button('sample').addEventListener('click', () => run('open', null));
+button('handles').addEventListener('click', () => {
+  handles = !handles;
+  sync();
+});
+button('focusCut').addEventListener('click', () => {
+  view?.focusCut(view.cutFocused ? undefined : plane);
+  sync();
+});
+button('slideBack').addEventListener('click', () => edit(slidePlane(plane, -1, limit)));
+button('slideForward').addEventListener('click', () => edit(slidePlane(plane, 1, limit)));
 button('mark').addEventListener('click', () => {
   marking = !marking;
   if (split) edit(plane);

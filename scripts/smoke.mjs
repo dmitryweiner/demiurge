@@ -5,6 +5,8 @@ const flags = parseArgs(process.argv.slice(2));
 const preview = flags.has('preview');
 const app = await launch({ preview, ports: { dev: 5396, preview: 4396 } });
 const ready = (page) => page.waitForSelector('#cut:enabled');
+const section = (page, text) =>
+  page.waitForFunction((s) => document.querySelector('#sectionArea').textContent.includes(s), text, { timeout: 15000 });
 async function setNumber(page, id, value) {
   await page.fill('#' + id + '_n', String(value));
   await page.press('#' + id + '_n', 'Enter');
@@ -27,6 +29,7 @@ await app.run(async () => {
   await app.step('Separate, export and reset the example', async () => {
     const { page, context } = await app.open();
     await ready(page);
+    await section(page, '98 mm²');
     if (flags.has('shots')) await page.screenshot({ path: 'shots/link.png' });
     await page.click('#cut');
     await separated(page);
@@ -59,6 +62,75 @@ await app.run(async () => {
     await page.click('#reset');
     await ready(page);
     check(await page.isDisabled('#export'), 'Stale export');
+    await context.close();
+  });
+  await app.step('Rotate all three handles and slide the bounded section along its normal', async () => {
+    const { page, context } = await app.open();
+    await ready(page);
+    await section(page, '98 mm²');
+    const drag = async (selector, dx, dy, cancel = false) => {
+      await page.locator(selector).hover({ timeout: 3000 });
+      const box = await page.locator(selector).boundingBox();
+      const x = box.x + box.width / 2,
+        y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      check(await page.isVisible('#handleValue'), 'Handle did not capture drag ' + selector);
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+    };
+    const value = async (field) => Number(await page.inputValue('#plane_' + field + '_n'));
+    for (const [axis, field] of [
+      ['X', 'spin'],
+      ['Y', 'tilt'],
+      ['Z', 'turn'],
+    ]) {
+      await drag('#turn' + axis + ' circle', 30, 10);
+      check(Math.abs(await value(field)) > 1, 'No rotation on ' + axis);
+      check((await value('x')) === -2 && (await value('z')) === 0, 'Drag moved the centre');
+      await page.click('#reset');
+    }
+    await drag('#slideHandle g:first-of-type path', 26, 9, true);
+    check((await value('x')) === -2, 'Escape did not restore placement');
+    await drag('#slideHandle g:first-of-type path', 26, 9);
+    check((await value('x')) > 0 && (await value('y')) === 0 && (await value('z')) === 0, 'Slide missed the normal');
+    await page.click('#reset');
+    await setNumber(page, 'plane_turn', 90);
+    await page.click('#slideForward');
+    check((await value('y')) === 1 && (await value('x')) === -2, 'Wrong slide direction');
+    await page.click('#slideBack');
+    check((await value('y')) === 0, 'Slide not reversible');
+    await page.click('#handles');
+    check(!(await page.isVisible('#turnX circle')), 'Handles did not hide');
+    await page.click('#handles');
+    await page.click('#reset');
+    await page.click('#focusCut');
+    check((await page.textContent('#focusCut')) === 'Full view', 'Cut focus unavailable');
+    await page.click('#focusCut');
+    await setNumber(page, 'plane_width', 8);
+    await section(page, '56 mm²');
+    await setNumber(page, 'plane_spin', 90);
+    await section(page, '98 mm²');
+    await setNumber(page, 'plane_x', 45);
+    await section(page, 'No section');
+    await setNumber(page, 'plane_x', -2);
+    await section(page, '98 mm²');
+    await page.click('#cut');
+    await separated(page);
+    check(!(await page.isVisible('#cutHandles')) && !(await page.isVisible('#sectionArea')), 'Handles leaked into Brush');
+    await page.click('#build');
+    await page.waitForSelector('#playback:visible, #result.warning');
+    check(await page.isVisible('#playback'), await page.textContent('#result'));
+    const project = await download(page, '#save');
+    await page.click('#sample');
+    await ready(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#load');
+    await (await chooser).setFiles({ name: 'spun.demiurge', mimeType: 'application/octet-stream', buffer: project.bytes });
+    await page.click('#recut');
+    await section(page, '98 mm²');
+    check((await value('spin')) === 90 && (await value('width')) === 8, 'Spun frame lost after reopening');
     await context.close();
   });
   await app.step('Mark the larger side, reopen, recut and recover the assembly', async () => {
@@ -225,6 +297,9 @@ await app.run(async () => {
   await app.step('Phone controls', async () => {
     const { page, context } = await app.open({ viewport: VIEWPORTS.phone });
     await ready(page);
+    await section(page, '98 mm²');
+    for (const axis of ['X', 'Y', 'Z']) await page.locator('#turn' + axis + ' circle').hover({ timeout: 3000 });
+    if (flags.has('shots')) await page.screenshot({ path: 'shots/cut-phone.png' });
     check((await horizontalOverflow(page)) === 0, 'Page overflow');
     await page.click('#cut');
     await separated(page);
@@ -238,6 +313,7 @@ await app.run(async () => {
   if (preview)
     await app.step('Offline geometry worker', async () => {
       const { context, page } = await offline(app, { ready });
+      await section(page, '98 mm²');
       await page.click('#top');
       await page.click('#cut');
       await separated(page);
@@ -309,6 +385,9 @@ await app.run(async () => {
       await page.waitForSelector('#scale1:enabled');
       check((await page.textContent('#info')).startsWith('120 × 211.6'), 'Model did not double in size');
       await page.click('#preset');
+      await section(page, 'mm²');
+      await page.click('#focusCut');
+      if (flags.has('shots')) await page.screenshot({ path: 'shots/leg-section.png' });
       await page.click('#cut');
       await page.click('#iso');
       await separated(page);

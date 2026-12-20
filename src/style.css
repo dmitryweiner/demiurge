@@ -133,3 +133,122 @@ summary {
 #align {
   margin-block-start: 8px;
 }
+
+#cutHandles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  display: none;
+}
+#cutHandles :is(.ring, .tab, #slideHandle) {
+  cursor: grab;
+  touch-action: none;
+}
+#cutHandles .dragging {
+  cursor: grabbing;
+}
+#ringX,
+#turnX {
+  color: #ff6267;
+}
+#ringY,
+#turnY {
+  color: #53e98d;
+}
+#ringZ,
+#turnZ {
+  color: #5da6ff;
+}
+#cutHandles .ring path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  opacity: 0.92;
+}
+#cutHandles .ring .hit {
+  stroke-width: 14;
+  opacity: 0;
+  pointer-events: stroke;
+}
+#cutHandles .tab circle {
+  fill: currentColor;
+  stroke: #172129;
+  stroke-width: 1.4;
+  pointer-events: all;
+}
+#cutHandles text {
+  font-size: 12px;
+  font-weight: 750;
+  text-anchor: middle;
+  fill: #10171e;
+}
+#cutHandles .ring:is(:hover, .dragging) .arc {
+  stroke-width: 3;
+  opacity: 1;
+}
+#cutHandles .tab:is(:hover, .dragging) circle {
+  stroke: white;
+  stroke-width: 2;
+}
+#slideHandle {
+  color: #ffd06c;
+  filter: drop-shadow(0 1px 2px #281c0b);
+}
+#slideHandle path,
+#slideHandle line {
+  pointer-events: all;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#slideHandle line {
+  stroke-width: 4;
+}
+#slideHandle:is(:hover, .dragging) {
+  color: #fff7c6;
+}
+#planeTools {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+#planeTools button {
+  flex: 1 0 auto;
+  padding-inline: 7px;
+}
+#handles[aria-pressed='true'] {
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+#sectionArea,
+#handleValue {
+  position: absolute;
+  pointer-events: none;
+  top: 12px;
+  left: 12px;
+  padding: 5px 9px;
+  background: var(--overlay);
+  color: #78f4dc;
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+#handleValue {
+  top: 46px;
+  color: #ffd06c;
+}
+@media (max-width: 520px) {
+  #sectionArea {
+    top: 52px;
+  }
+  #handleValue {
+    top: 84px;
+  }
+  #cutHandles .ring .hit {
+    stroke-width: 20;
+  }
+}

@@ -1,7 +1,7 @@
 import { decodeProjectFile, encodeProjectFile } from 'maker-kit/core/projectFile';
 import { isMount, type Mount } from './worker/protocol';
 
-const format = { app: 'demiurge', version: 3 };
+const format = { app: 'demiurge', version: 4 };
 const maxHeader = 4 * 1024 * 1024;
 interface Metadata {
   mounts: Mount[];
@@ -28,7 +28,7 @@ function sanitize(value: unknown): Metadata {
 
 /** A length-prefixed kit project followed by the unmodified source file. */
 export function pack(file: File | null, scale: number, mounts: Mount[]) {
-  const version = mounts.some((m) => m.plane.strokes?.length) ? 3 : 2;
+  const version = mounts.some((m) => m.plane.spin) ? 4 : mounts.some((m) => m.plane.strokes?.length) ? 3 : 2;
   const json = encodeProjectFile({
     ...format,
     version,

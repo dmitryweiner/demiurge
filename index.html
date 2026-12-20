@@ -20,6 +20,21 @@
     <div class="workspace">
       <main class="view" id="view">
         <canvas id="canvas" aria-label="Assembly view"></canvas>
+        <svg id="cutHandles" aria-hidden="true">
+          <g id="slideHandle">
+            <title>Move along the cut normal</title>
+            <g>
+              <line x2="-8" />
+              <path d="M 6 0 L -11 -8 L -11 8 Z" />
+            </g>
+            <g>
+              <line x2="-8" />
+              <path d="M 6 0 L -11 -8 L -11 8 Z" />
+            </g>
+          </g>
+        </svg>
+        <span id="sectionArea" hidden></span>
+        <span id="handleValue" hidden></span>
         <div class="chips">
           <button class="chip" id="iso">Iso</button>
           <button class="chip" id="top">Top</button>
@@ -85,7 +100,15 @@
           </div>
           <details id="cutDetails" open>
             <summary>Cut plane</summary>
-            <p id="cutHint">Click the model to place the plane. Drag to orbit.</p>
+            <p id="cutHint">
+              Click to place. Drag a ring to rotate or the gold arrows to slide. The filled section shows where the frame cuts.
+            </p>
+            <div class="actions" id="planeTools">
+              <button class="btn" id="handles" aria-pressed="true">Handles</button>
+              <button class="btn" id="focusCut">Focus cut</button>
+              <button class="btn" id="slideBack" title="Move back along the normal">−1 mm</button>
+              <button class="btn" id="slideForward" title="Move forward along the normal">+1 mm</button>
+            </div>
             <div id="controls"></div>
             <button class="btn wide" id="preset" hidden>Use scarab leg example</button>
           </details>

@@ -1,6 +1,7 @@
 import { articulate } from './joint';
 import { applyBrush, cutRims } from './brush';
-import { Euler, Vector3 } from 'three';
+import { Vector3 } from 'three';
+import { planeFrame } from './plane';
 import type { Manifold } from 'manifold-3d';
 import { CsgScope, fromManifold, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
 import { isValidMesh } from 'maker-kit/3d/mesh';
@@ -97,7 +98,7 @@ export function coupon(api: CsgApi, type: Joint['type'], gap: number, recessed =
 export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plane) {
   const slab = scope.keep(api.Manifold.cube([p.gap, p.width, p.height], true));
   const tools = new Set([slab.originalID()]);
-  const rotated = scope.keep(slab.rotate(0, p.tilt, p.turn));
+  const rotated = scope.keep(slab.rotate(p.spin ?? 0, p.tilt, p.turn));
   const tool = scope.keep(rotated.translate([p.x, p.y, p.z]));
   const cut = scope.keep(source.subtract(tool));
   if (cut.status() !== 'NoError') throw new Error('The cut failed. Adjust the plane or check the source mesh.');
@@ -120,8 +121,7 @@ export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plan
 
 /** Match the display pick to exactly one surviving surface, in fixed / moving order. */
 function markedParts(api: CsgApi, scope: CsgScope, pieces: Manifold[], p: Plane, point: Mark) {
-  const rad = Math.PI / 180;
-  const local = new Vector3(...point).sub(new Vector3(p.x, p.y, p.z)).applyEuler(new Euler(0, -p.tilt * rad, -p.turn * rad, 'XYZ'));
+  const local = new Vector3(...point).applyMatrix4(planeFrame(p).invert());
   const margin = Math.max(Math.abs(local.x) - p.gap / 2, Math.abs(local.y) - p.width / 2, Math.abs(local.z) - p.height / 2);
   if (margin <= 0) throw new Error('The cut removes the moving point. Mark the part farther from the cut or move the plane.');
 
