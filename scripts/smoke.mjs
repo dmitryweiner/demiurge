@@ -1,3 +1,5 @@
+// Test the assembly editor in Chromium and print step timings. Run npm run smoke
+// or npm run smoke -- --preview --scarab --shots for the local scarab and offline checks.
 import { launch, check, binaryStl, download, offline, parseArgs, VIEWPORTS, horizontalOverflow } from 'maker-kit/harness';
 import { BoxGeometry, Mesh } from 'three';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
@@ -491,14 +493,17 @@ await app.run(async () => {
         .locator('#canvas')
         .click({ position: await page.locator('#canvas').evaluate((e) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })) });
       check((await page.textContent('#result')).includes('orange'), 'Pick did not move the plane');
-      // Re-pick two points on the front leg in Top. The inner pick needs the local search.
+      // Re-pick actual surface hits in Top. Rounded coordinates can land on another face.
       const canvas = page.locator('#canvas');
-      async function suggestLeg(dx, dy) {
+      async function pickLeg(dx, dy) {
         await page.click('#smart');
         await canvas.click({
           position: await canvas.evaluate((e, [x, y]) => ({ x: e.clientWidth / 2 + x, y: e.clientHeight / 2 + y }), [dx, dy]),
         });
         await page.waitForSelector('#smartHint:visible', { timeout: 90000 });
+      }
+      async function suggestLeg(dx, dy) {
+        await pickLeg(dx, dy);
         check(await page.isVisible('#restorePlane'), await page.textContent('#smartHint'));
         await section(page, 'mm²');
         await report();
@@ -511,6 +516,18 @@ await app.run(async () => {
       await suggestLeg(62, 89);
       await page.click('#restorePlane');
       check(!(await page.isVisible('#clearMark')), 'Undo kept the first mark');
+      await suggestLeg(64, 104);
+      await page.click('#restorePlane');
+      const draftY = await page.inputValue('#plane_y_n');
+      await pickLeg(64, 106);
+      const warning = await page.textContent('#smartHint');
+      check((await page.isVisible('#smartHint.warning')) && warning.includes('Several narrowings'), warning);
+      check(
+        (await page.inputValue('#plane_y_n')) === draftY &&
+          !(await page.isVisible('#clearMark')) &&
+          !(await page.isVisible('#restorePlane')),
+        'Ambiguous pick changed the draft or added an undo step',
+      );
       await suggestLeg(64, 105);
       if (flags.has('shots')) await page.screenshot({ path: 'shots/smart-leg.png' });
       await page.click('#cut');

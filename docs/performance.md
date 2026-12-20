@@ -23,14 +23,24 @@ The local comparison on 2026-12-20 replayed 11 unrounded surface hits from the r
 
 The three recovered picks each needed one full-resolution check. The eight previous centres stayed unchanged. The last pick, near (17.9, −29.8, −0.3) mm, still gave a cut farther along the leg at (16.8, −27.4, −0.8) mm. The radius above describes this cluster only. A verified split need not match the intended attachment. These single trials on one limb do not estimate success on other models.
 
-The production smoke test re-picks the first two points in headless Chromium 156.0.8078.4 on an Apple M1 Max with 32 GB RAM. Run `npm run smoke -- --preview --scarab --shots` with the local model.
+### Two narrowings on the same limb
 
-| Moving point (mm)   | Suggested centre (mm) |   Section | Smart select |
-| ------------------- | --------------------- | --------: | -----------: |
-| (17.3, −25, 0.4)    | (16.6, −24.7, −1)     | 12.36 mm² |       4.83 s |
-| (17.9, −29.5, −0.1) | (16.7, −24, −1.4)     | 15.33 mm² |       6.30 s |
+The last pick above produced two parallel cuts that both passed on the original model. Their centres are about 3.27 mm apart. The old grouping rule discarded the second because the first frame's shorter side was 5.09 mm. Along the same sampled contour the area rose from 14.26 to 14.93 mm² and fell to 11.62 mm². The scores were 0.3228 and 0.3115, within the 10% ambiguity threshold.
 
-The test undid the first suggestion and ran **Test cut** on the second in 3.41 s. Times are individual worker job durations excluding import. The surrounding intervals recorded main-thread tasks of 86 and 50 ms for the first search, none over the threshold for the second and 194 ms for Test cut. They do not measure interaction latency. The subsequent 2× joint and mirror checks use the stored preset.
+The worker now checks for a rise of at least 4% above the larger minimum between close candidates on the same trace. This reuses the tolerance for a flat section. Different traces still use centre distance because their areas are measured in different sequences. A shallow rise or a peak between samples can still go undetected.
+
+Re-picking all 11 points in a local Chromium development build on 2026-12-20 gave ten suggestions within the radius above and one **Several narrowings match** warning. The worker used 15 original-mesh checks in total, as before. On the last pick it checked the two highest scores and stopped. Previously the second check went to a lower-ranked cut that failed. The limits are unchanged, though the number of checks for other models can vary.
+
+The production smoke test re-picks four points in headless Chromium 156.0.8078.4 on an Apple M1 Max with 32 GB RAM. Run `npm run smoke -- --preview --scarab --shots` with the local model. The check counts below come from the development run. The production status line reports durations for successful searches.
+
+| Offset (px) | Moving point (mm)   | Suggested centre (mm) |   Section | Original-mesh checks | Smart select |
+| ----------- | ------------------- | --------------------- | --------: | -------------------: | -----------: |
+| (62, 89)    | (17.3, −25, 0.4)    | (16.6, −24.7, −1)     | 12.36 mm² |                    1 |       4.80 s |
+| (64, 104)   | (17.9, −29.2, 0.1)  | (16.6, −24.9, −0.7)   | 15.05 mm² |                    1 |       4.15 s |
+| (64, 106)   | (17.9, −29.8, −0.3) | Ambiguous             |         — |                    2 |            — |
+| (64, 105)   | (17.9, −29.5, −0.1) | (16.7, −24, −1.4)     | 15.33 mm² |                    2 |       6.11 s |
+
+The test undid the first two suggestions, checked that the warning left the draft unchanged and ran **Test cut** on the final suggestion in 3.31 s. Times are individual worker job durations excluding import. The surrounding intervals recorded main-thread tasks of 78 ms for the first search and 184 ms for Test cut. They do not measure interaction latency. The subsequent 2× joint and mirror checks use the stored preset.
 
 ## Six-leg assembly at 2× (2026-12-18)
 

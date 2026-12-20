@@ -25,12 +25,12 @@ Run `npm run check` for type checking, lint, formatting and unit tests. Install 
 
 The standard suite uses small fixtures. The browser tests cover the section area, frame dragging, rotation rings, movement along the cut normal, surface marks, Smart select, Brush and reopening saved cuts. For large-model checks, place the original `scarab2.stl` at the repository root. Run the following separately to limit peak memory. Omit `--shots` if screenshots are unnecessary.
 
-| Command                                            | Coverage                                                                                                   |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Smart select, mark, brush, ball and hinge at 1× and recessed front-leg samples at both sizes               |
-| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                                          |
-| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×                    |
-| `npm run smoke -- --preview --scarab --shots`      | Cancel, two 1× Smart select picks, undo, Test cut, 2× preset, frame drag, Escape, socket and mirrored pair |
-| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                                     |
+| Command                                            | Coverage                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `SCARAB=1 npx vitest run src/geo/scarab.test.ts`   | Smart select, mark, brush, ball and hinge at 1× and recessed front-leg samples at both sizes                    |
+| `PAIR=1 npx vitest run src/geo/front-pair.test.ts` | Mirrored front pair at both sizes                                                                               |
+| `SIX=1 npx vitest run src/geo/six.test.ts`         | Six-leg assembly at 1×, seven exported solids and rest gaps. Repeat with `SIX=2` for 2×                         |
+| `npm run smoke -- --preview --scarab --shots`      | Cancel, four 1× Smart select picks, undo, ambiguity recovery, Test cut, 2× frame drag, Escape and mirrored pair |
+| `npm run smoke -- --preview --six --shots`         | Six-leg preset at 2×, pose controls, playback and full assembly export                                          |
 
 The large-file tests normally leave the existing print files untouched. See [local samples and regeneration](docs/print-in-place.md#local-samples-and-regeneration).

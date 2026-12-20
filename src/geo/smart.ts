@@ -15,6 +15,8 @@ interface Slice {
 interface Candidate {
   plane: Plane;
   score: number;
+  series: Slice[];
+  index: number;
 }
 
 // Axis, face diagonal and body diagonal normals, sampled in both directions.
@@ -74,6 +76,8 @@ function trace(body: Manifold, point: Vector3, step: number, pass: Pass) {
   return slices;
 }
 
+const flatTolerance = 0.04;
+
 /** Look for a valley between broader sections or a straight stem ending at a shoulder. */
 function neckScore(series: Slice[], i: number, mark: Vector3, step: number, span: number, gap: number) {
   const { area, centre, width, height } = series[i]!;
@@ -83,8 +87,8 @@ function neckScore(series: Slice[], i: number, mark: Vector3, step: number, span
   // Treat nearly level samples as one neck. Prefer its middle on a flat minimum.
   let start = i,
     end = i;
-  while (start > 0 && Math.abs(series[start - 1]!.area - area) < area * 0.04) start--;
-  while (end + 1 < series.length && Math.abs(series[end + 1]!.area - area) < area * 0.04) end++;
+  while (start > 0 && Math.abs(series[start - 1]!.area - area) < area * flatTolerance) start--;
+  while (end + 1 < series.length && Math.abs(series[end + 1]!.area - area) < area * flatTolerance) end++;
   const middle = Math.round((start + end) / 2);
   if (i !== middle && series[middle]!.area <= area * epsilon) return 0;
   if (end >= series.length - 2 || series[end + 1]!.area < area || (start > 0 && series[start - 1]!.area < area)) return 0;
@@ -137,7 +141,7 @@ function candidates(proxy: Manifold, draft: Plane, mark: Vector3, span: number, 
           const { x, y, z } = centre.clone().applyMatrix4(inverse);
           const pad = Math.max(0.45, draft.gap * 1.25);
           const plane = { ...frame, x, y, z, width: width + 2 * pad, height: height + 2 * pad };
-          found.push({ plane, score });
+          found.push({ plane, score, series, index: i });
         }
       }
     } finally {
@@ -145,6 +149,21 @@ function candidates(proxy: Manifold, draft: Plane, mark: Vector3, span: number, 
     }
   }
   return found.toSorted((a, b) => b.score - a.score);
+}
+
+function sameNeck(winner: Candidate, candidate: Candidate) {
+  const { plane: w, series } = winner;
+  const p = candidate.plane;
+  if (Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z) >= Math.min(w.width, w.height)) return false;
+  // Only one trace gives comparable areas between two nearby minima.
+  if (series !== candidate.series) return true;
+  const start = Math.min(winner.index, candidate.index);
+  const end = Math.max(winner.index, candidate.index);
+  const larger = Math.max(series[start]!.area, series[end]!.area);
+  for (let i = start + 1; i < end; i++) {
+    if (series[i]!.area >= larger * (1 + flatTolerance)) return false;
+  }
+  return true;
 }
 
 /** Require one patch clear of the frame edges, even when the cut leaves exactly two bodies. */
@@ -187,11 +206,8 @@ export function smartSelect(api: CsgApi, body: Manifold, draft: Plane, report?: 
       let winner: Candidate | undefined;
       for (const candidate of ranked.slice(0, pass.limit)) {
         if (winner && candidate.score < winner.score * 0.9) break;
+        if (winner && sameNeck(winner, candidate)) continue;
         const p = candidate.plane;
-        if (winner) {
-          const w = winner.plane;
-          if (Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z) < Math.min(w.width, w.height)) continue;
-        }
         if (!valid(api, proxy, p)) continue;
         if (proxy !== body && !valid(api, body, p)) {
           if (++rejected >= 3) return winner?.plane;
