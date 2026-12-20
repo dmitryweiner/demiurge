@@ -1,3 +1,5 @@
+import { defaultClearance, linkedJoint, withClearance, type Design } from './clearance';
+import { setupClearance } from './clearance-controls';
 import { play, type Angles } from './playback';
 import { projectFileName } from 'maker-kit/core/projectFile';
 import { unpack } from './project';
@@ -32,7 +34,7 @@ const progress = createProgress<string>(text('progress'), { t: (k) => k });
 const initial: Plane = { x: 0, y: 0, z: 0, width: 22, height: 15, gap: 0.3, turn: 0, tilt: 0 };
 let plane = initial;
 let source: { id: number; file: File | null; model: Preview; scale: number } | undefined;
-const edits = new History<Mount[]>([]);
+const edits = new History<Design>({ clearance: defaultClearance, mounts: [] });
 const active = el('active', HTMLSelectElement);
 let assembly: Preview | undefined;
 let selected = -1;
@@ -50,7 +52,7 @@ let revision = 0;
 let busy = false;
 let split: Preview | undefined;
 let built: Preview['joint'];
-const defaultJoint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: 0.3, range: 8, swap: false };
+const defaultJoint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: defaultClearance, range: 8, swap: false };
 let joint = defaultJoint;
 let marking: false | 'manual' | 'smart' = false;
 const suggestions = new History<{ plane: Plane; joint: Joint; placed: boolean } | null>(null);
@@ -158,9 +160,27 @@ const controls = renderControls<Plane, Unit>(
   ],
   { read: () => plane, change: edit, idPrefix: 'plane', t: (k: KitKey | Unit, params) => format(words[k], params, 'en') },
 );
+const syncClearance = setupClearance(
+  () => edits.state,
+  () => joint.gap,
+  (clearance) => {
+    const next = withClearance(edits.state, clearance);
+    if (next.mounts.length) void run('assembly', source?.file, { ...next, index: selected });
+    else {
+      edits.commit(next);
+      syncFirstDraft();
+    }
+  },
+);
+// A clearance change before the first joint needs no geometry rebuild. Keep the current cut and strokes.
+function syncFirstDraft() {
+  if (!joint.customGap) joint = linkedJoint(joint, edits.state.clearance);
+  sync();
+}
 const editor = setupJointControls(
   () => joint,
   () => plane,
+  () => edits.state.clearance,
   (next) => changeJoint(next),
   (angle, direction) => {
     if (built && selected >= 0) {
@@ -201,10 +221,10 @@ function startCut(next: Plane, settings = defaultJoint) {
   marking = false;
   placed = false;
   plane = next;
-  joint = alignedJoint({ ...settings, swap: false });
+  joint = alignedJoint({ ...linkedJoint(settings, edits.state.clearance), swap: false });
 }
 function editMount(index: number, model: Preview) {
-  const step = edits.state[index]!;
+  const step = edits.state.mounts[index]!;
   suggestions.reset(null);
   brush.reset(step.plane.strokes);
   recut = { index, model };
@@ -222,7 +242,7 @@ function editMount(index: number, model: Preview) {
 }
 function selectPart(index: number) {
   stopPlayback();
-  const step = edits.state[index];
+  const step = edits.state.mounts[index];
   const info = assembly?.joints?.[index];
   if (!step || !info) return;
   selected = index;
@@ -258,11 +278,11 @@ function showAssembly(index: number) {
   angles = [];
   view?.draw(assembly);
   active.replaceChildren(
-    ...edits.state.map(
+    ...edits.state.mounts.map(
       ({ joint: j }, i) => new Option(i + 1 + ' · ' + (j.type === 'ball' ? 'Ball' : 'Hinge') + ' · X ' + rounded(j.x) + ' mm', String(i)),
     ),
   );
-  if (edits.state.length) selectPart(Math.min(Math.max(0, index), edits.state.length - 1));
+  if (edits.state.mounts.length) selectPart(Math.min(Math.max(0, index), edits.state.mounts.length - 1));
   else {
     selected = -1;
     startCut(defaults(source.model));
@@ -274,6 +294,7 @@ function showAssembly(index: number) {
 }
 function sync() {
   const editing = selected >= 0;
+  syncClearance(busy || !source, edits.state.mounts.length > 0 && (!editing || dirty));
   text('assembly').hidden = !editing;
   text('assembly').inert = busy || dirty;
   text('cutCard').hidden = editing;
@@ -303,14 +324,14 @@ function sync() {
           : joint.swap
             ? 'Swap parts is on. The larger part moves.'
             : 'Without a mark, the smaller part moves by default.';
-  text('history').hidden = !edits.canUndo && !edits.canRedo && !edits.state.length;
+  text('history').hidden = !edits.canUndo && !edits.canRedo && !edits.state.mounts.length;
   button('undo').disabled = busy || !edits.canUndo;
   button('redo').disabled = busy || !edits.canRedo;
-  button('back').hidden = !edits.state.length || (editing && !dirty);
+  button('back').hidden = !edits.state.mounts.length || (editing && !dirty);
   button('back').disabled = busy;
   button('play').disabled = !view || busy || dirty;
   button('mirror').disabled = busy || dirty || !built;
-  button('restAll').hidden = edits.state.length < 2;
+  button('restAll').hidden = edits.state.mounts.length < 2;
   button('reset').textContent = editing ? 'Reset assembly' : 'Reset cut';
 
   button('save').disabled = busy || dirty || !editing;
@@ -328,7 +349,7 @@ function sync() {
   for (const id of ['open', 'sample', 'preset']) button(id).disabled = busy;
   button('cut').disabled = busy || !source || !!split || !!marking;
   button('reset').disabled = busy || !source;
-  button('export').disabled = busy || dirty || (!editing && (!split || edits.state.length > 0)) || !!built?.blocked.length;
+  button('export').disabled = busy || dirty || (!editing && (!split || edits.state.mounts.length > 0)) || !!built?.blocked.length;
   button('limb').hidden = !built?.fit;
   button('limb').disabled = button('export').disabled;
   text('fit').hidden = !built?.fit;
@@ -345,7 +366,7 @@ function sync() {
   }
   text('sizing').hidden = !source?.file;
   for (const factor of [1, 2]) button('scale' + factor).disabled = busy || source?.scale === factor;
-  text('sixExample').hidden = button('preset').hidden || editing || !!edits.state.length;
+  text('sixExample').hidden = button('preset').hidden || editing || !!edits.state.mounts.length;
   button('six').disabled = busy;
   if (built?.fit?.relief) text('fit').textContent += ' Swing relief removes an extra ' + built.fit.relief.toFixed(2) + ' mm³.';
   button('cancel').hidden = !busy;
@@ -398,7 +419,7 @@ const labels = {
 async function run(
   kind: Job['kind'],
   file: File | null = source?.file ?? null,
-  update?: { steps: Mount[]; index: number; travel?: boolean; prepareCut?: boolean },
+  update?: Design & { index: number; travel?: boolean; prepareCut?: boolean },
   scale = kind === 'open' ? 1 : (source?.scale ?? 1),
   proposal?: Plane,
 ) {
@@ -412,7 +433,9 @@ async function run(
   sync();
   const design = kind === 'coupon' || kind === 'limb' || (kind === 'export' && built) ? joint : undefined;
   const cutting = kind === 'cut' || kind === 'smart';
-  const mounts = update?.steps ?? (kind === 'open' ? [] : cutting && recut ? edits.state.slice(0, recut.index) : edits.state);
+  const clearance = update?.clearance ?? (kind === 'open' ? defaultClearance : edits.state.clearance);
+  const mounts =
+    update?.mounts ?? (kind === 'open' ? [] : cutting && recut ? edits.state.mounts.slice(0, recut.index) : edits.state.mounts);
   const label = labels[kind];
   text('status').textContent = label;
   try {
@@ -427,6 +450,7 @@ async function run(
             joint: design,
             scale,
             mounts,
+            clearance,
             selected: Math.max(0, selected),
           },
           onProgress,
@@ -445,7 +469,11 @@ async function run(
             : stlFileName(
                 (file?.name.replace(/\.stl$/i, '') ?? 'link') +
                   (scale === 2 ? '-2x' : '') +
-                  (kind === 'limb' ? '-limb-' + (selected + 1) : edits.state.length > 1 ? '-assembly-' + edits.state.length : '') +
+                  (kind === 'limb'
+                    ? '-limb-' + (selected + 1)
+                    : edits.state.mounts.length > 1
+                      ? '-assembly-' + edits.state.mounts.length
+                      : '') +
                   (design?.type === 'ball' && design.recessed ? '-recessed' : '') +
                   (design ? '-' + design.type : '-cut'),
                 'cut',
@@ -462,7 +490,7 @@ async function run(
     } else if (update?.prepareCut) {
       editMount(update.index, data);
     } else if (update && kind !== 'open') {
-      if (!update.travel) edits.commit(update.steps);
+      if (!update.travel) edits.commit({ clearance, mounts });
       assembly = data;
       showAssembly(update.index);
     } else {
@@ -474,7 +502,7 @@ async function run(
       if (kind === 'open') {
         split = undefined;
         source = { id, file, model: data, scale };
-        edits.reset([]);
+        edits.reset({ clearance, mounts });
         assembly = data;
         selected = -1;
         angles = [];
@@ -495,7 +523,6 @@ async function run(
         note('Cut separated a part. Removed ' + data.removed.toFixed(2) + ' mm³. Preview the joint to attach it.');
       }
       if (data.restored && update) {
-        edits.reset(update.steps);
         assembly = data.restored;
         showAssembly(update.index);
       } else {
@@ -510,6 +537,8 @@ async function run(
     const message = error instanceof Error ? error.message : 'Could not process the model.';
     if (kind === 'smart') smartNote(message, true);
     else if (proposal) brushWarning(message);
+    else if (kind === 'assembly' && clearance !== edits.state.clearance)
+      note(message + ' Demiurge kept the previous assembly and its ' + edits.state.clearance.toFixed(2) + ' mm default.', true);
     else note(message, true);
     text('status').textContent = 'Operation failed';
     return false;
@@ -539,8 +568,8 @@ button('load').addEventListener('click', async () => {
   const project = await pickFile('.demiurge');
   if (!project) return;
   try {
-    const { file, scale, mounts } = await unpack(project);
-    await run('open', file, { steps: mounts, index: 0 }, scale);
+    const { file, scale, mounts, clearance } = await unpack(project);
+    await run('open', file, { clearance, mounts, index: 0 }, scale);
   } catch (error) {
     note(error instanceof Error ? error.message : 'Could not read project.', true);
   }
@@ -576,7 +605,7 @@ button('restorePlane').addEventListener('click', () => {
   const previous = suggestions.state;
   if (!previous || busy) return;
   suggestions.undo();
-  joint = previous.joint;
+  joint = previous.joint.customGap ? previous.joint : linkedJoint(previous.joint, edits.state.clearance);
   placed = previous.placed;
   if (plane.strokes !== previous.plane.strokes) brush.reset(previous.plane.strokes);
   edit(previous.plane);
@@ -604,30 +633,33 @@ button('reset').addEventListener('click', () => {
     edit(plane);
   }
 });
-button('six').addEventListener('click', () => apply(scarabMounts(source?.scale ?? 1), 0));
+button('six').addEventListener('click', () => apply(scarabMounts(source?.scale ?? 1, edits.state.clearance), 0));
 button('preset').addEventListener('click', () => {
   startCut(scarabPlane(source?.scale ?? 1));
   edit(plane);
 });
-for (const factor of [1, 2]) button('scale' + factor).addEventListener('click', () => run('open', source?.file, undefined, factor));
+for (const factor of [1, 2])
+  button('scale' + factor).addEventListener('click', () =>
+    run('open', source?.file, { clearance: edits.state.clearance, mounts: [], index: 0 }, factor),
+  );
 button('limb').addEventListener('click', () => run('limb'));
 button('coupon').addEventListener('click', () => run('coupon'));
-function apply(steps: Mount[], index: number, travel = false) {
-  return run('assembly', source?.file, { steps, index, travel });
+function apply(mounts: Mount[], index: number) {
+  return run('assembly', source?.file, { clearance: edits.state.clearance, mounts, index });
 }
 button('build').addEventListener('click', () => {
-  const next = edits.state.slice();
+  const next = edits.state.mounts.slice();
   const index = recut?.index ?? (selected < 0 ? next.length : selected);
   next[index] = { joint, plane };
   void apply(next, index);
 });
 button('mirror').addEventListener('click', () => {
-  const step = edits.state[selected];
-  if (step) void apply([...edits.state, mirror(step)], edits.state.length);
+  const step = edits.state.mounts[selected];
+  if (step) void apply([...edits.state.mounts, mirror(step)], edits.state.mounts.length);
 });
 button('remove').addEventListener('click', () =>
   apply(
-    edits.state.filter((_, i) => i !== selected),
+    edits.state.mounts.filter((_, i) => i !== selected),
     selected,
   ),
 );
@@ -642,7 +674,7 @@ button('play').addEventListener('click', () => {
   isolated = false;
   view.isolate(false);
   sync();
-  stopSweep = play(edits.state, assembly.joints, angles, (matrix, index) => view.move(matrix, index));
+  stopSweep = play(edits.state.mounts, assembly.joints, angles, (matrix, index) => view.move(matrix, index));
   button('play').textContent = 'Stop motion';
   text('joint').inert = true;
 });
@@ -662,7 +694,13 @@ button('recut').addEventListener('click', () => {
   stopPlayback();
   if (!source || selected < 0) return;
   if (selected === 0) editMount(selected, source.model);
-  else void run('assembly', source.file, { steps: edits.state.slice(0, selected), index: selected, prepareCut: true });
+  else
+    void run('assembly', source.file, {
+      clearance: edits.state.clearance,
+      mounts: edits.state.mounts.slice(0, selected),
+      index: selected,
+      prepareCut: true,
+    });
 });
 button('back').addEventListener('click', () => showAssembly(recut?.index ?? selected));
 active.addEventListener('change', () => selectPart(Number(active.value)));
@@ -677,8 +715,11 @@ button('restAll').addEventListener('click', () => {
 });
 for (const action of ['undo', 'redo'] as const)
   button(action).addEventListener('click', async () => {
-    const steps = edits[action]();
-    if (steps && !(await apply(steps, steps.length - 1, true))) {
+    const empty = !edits.state.mounts.length;
+    const design = edits[action]();
+    if (!design) return;
+    if (empty && !design.mounts.length) return syncFirstDraft();
+    if (!(await run('assembly', source?.file, { ...design, index: design.mounts.length - 1, travel: true }))) {
       if (action === 'undo') edits.redo();
       else edits.undo();
       sync();

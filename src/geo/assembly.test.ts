@@ -1,3 +1,4 @@
+import { withClearance } from '../clearance';
 import { beforeAll, expect, it } from 'vitest';
 import { initCSG, toManifold, type CsgApi } from 'maker-kit/csg/manifold';
 import { parseSTL } from 'maker-kit/3d/stl';
@@ -100,5 +101,30 @@ it('bevels the outside of a wide root only when swing relief is enabled', () => 
   } finally {
     model.dispose();
     source.delete();
+  }
+});
+
+it('keeps both verified parts exportable when a larger project gap interferes with a custom socket', async () => {
+  const body = api.Manifold.cube([25, 10, 10], true);
+  const model = new Assembly(api, body);
+  const first: Mount = { plane: { ...right.plane, x: 4.8 }, joint: { ...right.joint, x: 4.8 } };
+  const other = mirror(first);
+  first.joint = { ...first.joint, customGap: true };
+  const { mounts, clearance } = await unpack(pack(null, 1, [first, other], 0.3));
+  try {
+    const previous = { mounts, clearance };
+    expect(model.build(mounts).parts).toHaveLength(3);
+    const revised = withClearance(previous, 0.25);
+    const gaps = model.build(revised.mounts).joints?.map((j) => j.clearance);
+    expect(gaps?.[0]).toBeCloseTo(0.3, 2);
+    expect(gaps?.[1]).toBeCloseTo(0.25, 2);
+    const before = model.export(revised.mounts);
+    expect(() => model.build(withClearance(revised, 0.5).mounts)).toThrow(/Joint 2.*joint 1/);
+    expect(Buffer.from(model.export(revised.mounts)).equals(Buffer.from(before))).toBe(true);
+    expect(mounts).toEqual([first, other]);
+    expect(revised.mounts[1]?.plane.gap).toBe(0.3);
+  } finally {
+    model.dispose();
+    body.delete();
   }
 });

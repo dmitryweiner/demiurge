@@ -1,3 +1,4 @@
+import { clearanceLimits, linkedJoint } from './clearance';
 import { format } from 'maker-kit/core/format';
 import { kitEn } from 'maker-kit/i18n/index';
 import { renderControls, type RangeControl } from 'maker-kit/ui/controls';
@@ -9,6 +10,7 @@ type Unit = 'mm' | 'degrees';
 export function setupJointControls(
   read: () => Joint,
   cut: () => Plane,
+  clearance: () => number,
   change: (j: Joint) => void,
   pose: (angle: number, direction: number) => void,
 ) {
@@ -60,7 +62,17 @@ export function setupJointControls(
         get: (s) => !!s.relief,
         set: (s, relief) => ({ ...s, relief }),
       },
-      field('gap', 'Clearance', 0.15, 0.5, 0.05, 'mm'),
+      {
+        kind: 'check',
+        key: 'customGap',
+        label: { text: 'Custom clearance' },
+        get: (s) => !!s.customGap,
+        set: (s, custom) => (custom ? { ...s, customGap: true } : linkedJoint(s, clearance())),
+      },
+      {
+        ...field('gap', 'Clearance', clearanceLimits.min, clearanceLimits.max, clearanceLimits.step, 'mm'),
+        disabled: (s) => !s.customGap,
+      },
       field('range', 'Travel ±', 1, 45, 1, 'degrees'),
       {
         kind: 'check',
