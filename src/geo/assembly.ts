@@ -3,6 +3,7 @@ import { Box3, Vector3 } from 'three';
 import { CsgScope, type CsgApi } from 'maker-kit/csg/manifold';
 import type { Mount, Plane, Preview } from '../worker/protocol';
 import { preview, separate, writeSolid } from './cut';
+import { smartSelect, type SearchProgress } from './smart';
 import { cutRims } from './brush';
 import { articulate, blockedDirections, limbSample } from './joint';
 import { pivotFrame, pose } from './motion';
@@ -133,6 +134,10 @@ export class Assembly {
     } finally {
       all.delete();
     }
+  }
+  suggest(mounts: Mount[], plane: Plane, report?: SearchProgress): Plane {
+    this.prepare(mounts);
+    return smartSelect(this.api, this.fixed, plane, report);
   }
   cut(mounts: Mount[], plane: Plane): Preview {
     this.prepare(mounts);

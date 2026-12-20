@@ -22,7 +22,7 @@ import { assemblyView } from './view';
 import { brushControls } from './brush-controls';
 import { registerServiceWorker } from './pwa';
 
-const client = new WorkerClient<Job, Preview | ArrayBuffer>(
+const client = new WorkerClient<Job, Preview | Plane | ArrayBuffer>(
   moduleWorker(() => new Worker(new URL('./worker/model.worker.ts', import.meta.url), { type: 'module' })),
   { lane: () => 'model', kept: (j) => j.kind === 'export' },
 );
@@ -52,7 +52,8 @@ let split: Preview | undefined;
 let built: Preview['joint'];
 const defaultJoint: Joint = { type: 'ball', recessed: true, x: 0, y: 0, z: 0, roll: 0, gap: 0.3, range: 8, swap: false };
 let joint = defaultJoint;
-let marking = false;
+let marking: false | 'manual' | 'smart' = false;
+const suggestions = new History<{ plane: Plane; joint: Joint; placed: boolean } | null>(null);
 let handles = true;
 let placed = false;
 let recut: { index: number; model: Preview } | undefined;
@@ -91,7 +92,10 @@ const view = assemblyView(
       note('Choose a surface on the fixed body. Existing moving parts cannot be cut.', true);
       return;
     }
-    if (marking) {
+    if (marking === 'smart') {
+      marking = false;
+      void run('smart', source.file, undefined, source.scale, { ...plane, mark: point.toArray() });
+    } else if (marking) {
       marking = false;
       joint = { ...joint, swap: false };
       edit({ ...plane, mark: point.toArray() });
@@ -192,6 +196,7 @@ function alignedJoint(j: Joint): Joint {
 }
 function startCut(next: Plane, settings = defaultJoint) {
   if (view?.cutFocused) view.focusCut();
+  suggestions.reset(null);
   brush.reset();
   marking = false;
   placed = false;
@@ -200,6 +205,7 @@ function startCut(next: Plane, settings = defaultJoint) {
 }
 function editMount(index: number, model: Preview) {
   const step = edits.state[index]!;
+  suggestions.reset(null);
   brush.reset(step.plane.strokes);
   recut = { index, model };
   selected = -1;
@@ -272,22 +278,31 @@ function sync() {
   text('assembly').inert = busy || dirty;
   text('cutCard').hidden = editing;
   text('sideTitle').textContent = recut ? 'Joint ' + (recut.index + 1) + ' · Moving part' : 'Moving part';
-  button('mark').disabled = busy || !source || !view;
-  button('mark').setAttribute('aria-pressed', String(marking));
-  button('mark').textContent = marking ? 'Cancel marking' : plane.mark ? 'Move mark' : 'Mark moving part';
+  button('smart').hidden = !!split;
+  button('smart').disabled = busy || !source || !view || marking === 'manual';
+  button('smart').setAttribute('aria-pressed', String(marking === 'smart'));
+  button('smart').textContent = marking === 'smart' ? 'Cancel Smart select' : 'Smart select';
+  button('restorePlane').hidden = !suggestions.canUndo;
+  button('restorePlane').disabled = busy || !!marking;
+  button('mark').disabled = busy || !source || !view || marking === 'smart';
+  button('mark').setAttribute('aria-pressed', String(marking === 'manual'));
+  button('mark').textContent = marking === 'manual' ? 'Cancel marking' : plane.mark ? 'Move mark' : 'Mark moving part';
   button('clearMark').hidden = !plane.mark;
-  button('clearMark').disabled = busy;
+  button('clearMark').disabled = busy || !!marking;
   const { mode, radius } = brush.sync(!editing && !!view, !!split, busy);
   view?.brush(mode, radius);
-  text('canvas').classList.toggle('marking', marking || mode !== 'orbit');
-  text('cutHint').hidden = marking || !!split;
-  text('markHint').textContent = marking
-    ? 'Click the part that should move, away from the orange box.'
-    : plane.mark
-      ? 'Moving point · ' + plane.mark.map(rounded).join(', ') + ' mm'
-      : joint.swap
-        ? 'Swap parts is on. The larger part moves.'
-        : 'Without a mark, the smaller part moves by default.';
+  text('canvas').classList.toggle('marking', !!marking || mode !== 'orbit');
+  text('cutHint').hidden = !!marking || !!split;
+  text('markHint').textContent =
+    marking === 'smart'
+      ? 'Click the moving limb near its attachment to find a narrowing.'
+      : marking
+        ? 'Click the part that should move, away from the orange box.'
+        : plane.mark
+          ? 'Moving point · ' + plane.mark.map(rounded).join(', ') + ' mm'
+          : joint.swap
+            ? 'Swap parts is on. The larger part moves.'
+            : 'Without a mark, the smaller part moves by default.';
   text('history').hidden = !edits.canUndo && !edits.canRedo && !edits.state.length;
   button('undo').disabled = busy || !edits.canUndo;
   button('redo').disabled = busy || !edits.canRedo;
@@ -311,7 +326,7 @@ function sync() {
   button('isolate').textContent = isolated ? 'Show all parts' : 'Isolate moving part';
   editor.sync();
   for (const id of ['open', 'sample', 'preset']) button(id).disabled = busy;
-  button('cut').disabled = busy || !source || !!split || marking;
+  button('cut').disabled = busy || !source || !!split || !!marking;
   button('reset').disabled = busy || !source;
   button('export').disabled = busy || dirty || (!editing && (!split || edits.state.length > 0)) || !!built?.blocked.length;
   button('limb').hidden = !built?.fit;
@@ -335,7 +350,7 @@ function sync() {
   if (built?.fit?.relief) text('fit').textContent += ' Swing relief removes an extra ' + built.fit.relief.toFixed(2) + ' mm³.';
   button('cancel').hidden = !busy;
   controls.sync(plane);
-  text('planeTools').hidden = marking || !!split;
+  text('planeTools').hidden = !!marking || !!split;
   button('handles').setAttribute('aria-pressed', String(handles));
   button('focusCut').textContent = view?.cutFocused ? 'Full view' : 'Focus cut';
   button('focusCut').disabled = busy || !source || !view;
@@ -343,13 +358,13 @@ function sync() {
   view?.position(plane, !!source && !split && !editing, !editing, handles && !busy && !marking, limit);
 }
 function note(message: string, warn = false) {
+  text('smartHint').hidden = true;
   text('brushError').hidden = true;
   text('result').textContent = message;
   text('result').classList.toggle('warning', warn);
 }
-function edit(next: Plane) {
-  if (busy || !source) return;
-  if (split) view?.draw(recut?.model ?? assembly ?? source.model);
+function setDraft(next: Plane) {
+  if (split && source) view?.draw(recut?.model ?? assembly ?? source.model);
   dirty = false;
   focused = false;
   el('cutDetails', HTMLDetailsElement).open = true;
@@ -358,6 +373,10 @@ function edit(next: Plane) {
   isolated = false;
   plane = next;
   if (!placed) joint = { ...joint, x: plane.x, y: plane.y, z: plane.z };
+}
+function edit(next: Plane) {
+  if (busy || !source) return;
+  setDraft(next);
   note('The orange box marks material to remove.');
   sync();
 }
@@ -373,6 +392,7 @@ const labels = {
   limb: 'Preparing moving part and socket',
   open: 'Reading solid',
   cut: 'Checking separation',
+  smart: 'Searching for a narrowing',
   export: 'Validating full resolution STL',
 };
 async function run(
@@ -391,6 +411,8 @@ async function run(
   busy = true;
   sync();
   const design = kind === 'coupon' || kind === 'limb' || (kind === 'export' && built) ? joint : undefined;
+  const cutting = kind === 'cut' || kind === 'smart';
+  const mounts = update?.steps ?? (kind === 'open' ? [] : cutting && recut ? edits.state.slice(0, recut.index) : edits.state);
   const label = labels[kind];
   text('status').textContent = label;
   try {
@@ -404,7 +426,7 @@ async function run(
             plane: proposal ?? plane,
             joint: design,
             scale,
-            mounts: update?.steps ?? (kind === 'open' ? [] : kind === 'cut' && recut ? edits.state.slice(0, recut.index) : edits.state),
+            mounts,
             selected: Math.max(0, selected),
           },
           onProgress,
@@ -431,6 +453,12 @@ async function run(
           data,
           'model/stl',
         );
+    } else if ('width' in data) {
+      suggestions.commit({ plane, joint, placed });
+      joint = { ...joint, swap: false };
+      setDraft(data);
+      if (view?.cutFocused) view.focusCut(plane);
+      smartNote('Inspect the suggested plane. Adjust it if needed, then choose Test cut.');
     } else if (update?.prepareCut) {
       editMount(update.index, data);
     } else if (update && kind !== 'open') {
@@ -480,7 +508,8 @@ async function run(
   } catch (error) {
     if (current !== revision) return false;
     const message = error instanceof Error ? error.message : 'Could not process the model.';
-    if (proposal) brushWarning(message);
+    if (kind === 'smart') smartNote(message, true);
+    else if (proposal) brushWarning(message);
     else note(message, true);
     text('status').textContent = 'Operation failed';
     return false;
@@ -527,8 +556,35 @@ button('focusCut').addEventListener('click', () => {
 });
 button('slideBack').addEventListener('click', () => edit(slidePlane(plane, -1, limit)));
 button('slideForward').addEventListener('click', () => edit(slidePlane(plane, 1, limit)));
+function smartNote(message: string, warn = false) {
+  note(warn ? 'Smart select kept the current draft.' : 'Check that the orange frame clears nearby parts.', warn);
+  const hint = text('smartHint');
+  hint.textContent = message;
+  hint.classList.toggle('warning', warn);
+  hint.hidden = false;
+}
+button('smart').addEventListener('click', () => {
+  text('smartHint').hidden = true;
+  if (plane.mark) void run('smart');
+  else {
+    marking = marking ? false : 'smart';
+    note(marking ? 'Pick a point on the fixed body.' : 'Smart select cancelled.');
+    sync();
+  }
+});
+button('restorePlane').addEventListener('click', () => {
+  const previous = suggestions.state;
+  if (!previous || busy) return;
+  suggestions.undo();
+  joint = previous.joint;
+  placed = previous.placed;
+  if (plane.strokes !== previous.plane.strokes) brush.reset(previous.plane.strokes);
+  edit(previous.plane);
+  if (view?.cutFocused) view.focusCut(plane);
+  note('Previous cut restored.');
+});
 button('mark').addEventListener('click', () => {
-  marking = !marking;
+  marking = marking ? false : 'manual';
   if (split) edit(plane);
   sync();
 });

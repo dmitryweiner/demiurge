@@ -82,6 +82,18 @@
             <button class="btn" id="clearMark" hidden>Clear mark</button>
           </div>
           <p id="markHint" role="status"></p>
+          <div class="actions" id="suggestions">
+            <button class="btn" id="smart" aria-pressed="false">Smart select</button>
+            <button
+              class="btn"
+              id="restorePlane"
+              title="Restore the draft from before this search, including its strokes and placement"
+              hidden
+            >
+              Undo suggestion
+            </button>
+          </div>
+          <p id="smartHint" role="status" hidden></p>
           <div id="brush" hidden>
             <h2>Brush <span id="strokeCount"></span></h2>
             <div class="actions" id="brushModes" role="group" aria-label="Brush mode">

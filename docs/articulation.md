@@ -5,11 +5,22 @@ This guide covers the first cut. See [multiple joints and saved projects](assemb
 ## Select the cut
 
 1. Choose **Example** to use the link or **Open STL** to choose a local binary or ASCII file. The input must form one connected, closed, outward-facing solid. Check the displayed dimensions. Coordinates are treated as millimetres. For an imported STL, choose **Original · 1×** or **Enlarge · 2×** before cutting. **Resizing reloads the source and clears all joints, poses and undo history.** Joint dimensions and gaps stay in millimetres.
-2. Drag to orbit, scroll to zoom or use the camera buttons. Click the surface to set the centre of the orange cutting box. Move the centre inside the attachment using X, Y and Z. The coordinates refer to the STL origin.
+2. Drag to orbit, scroll to zoom or use the camera buttons. For a suggested placement, try [Smart select](#smart-select). To place the cut manually, click the surface to set the centre of the orange cutting box. Move the centre inside the attachment using X, Y and Z. The coordinates refer to the STL origin.
 3. With zero rotation the cut faces along X. Width spans Y, height spans Z. Use the [rotation rings and gold arrows](#position-the-cut-in-3d) to align the frame. **Cut gap** sets the thickness of material removed (0.05–5 mm). **Clearance** separately sets the joint gap. Keep the box clear of neighbouring parts.
 4. Optionally choose **Mark moving part** and click once on the surface that should move. The cyan square marks the point without moving the box. The next ordinary click places the box again. **Move mark** replaces the point. **Clear mark** restores selection by volume.
 5. Choose **Test cut**. The worker subtracts the box from the full-resolution body and counts connected solids. An incomplete cut leaves a bridge. Increase the area or adjust the angle. Reduce the area if the cut creates extra pieces.
 6. Inspect the colours. Blue identifies the marked part. Without a mark, blue initially identifies the smaller body by volume and **Swap parts** reverses that choice. Before changing joint settings, **Download test cut · STL** exports the first split as two loose parts. Choose **Preview joint** to create a captive connection.
+
+## Smart select
+
+1. Choose **Example**, then **Top**. Choose **Smart select** and click the solid rim at the far right of the smaller ring. With an existing moving point, **Smart select** searches from that point immediately. Use **Move mark** to pick a different surface.
+2. Inspect the suggested orange frame and cyan point. The link should have a 98 mm² section across the bridge. Check that the frame clears nearby features. Use **Focus cut** and [Cut plane](#position-the-cut-in-3d) to adjust the suggestion. Try moving X to −2 mm while leaving the cut gap at 0.30 mm.
+3. Choose **Test cut**. Check that only the right end is blue. [Brush](#refine-the-boundary-with-brush) can now change the boundary. Try a small dab at the edge, away from the mount. Set travel to ±2° and choose **Preview joint** to check and accept the design.
+4. **Undo suggestion** restores the draft immediately before the search, including its mark, strokes and mount. This also drops later adjustments to that draft. After accepting the joint use assembly **Undo** instead.
+
+For a limb, click a broad surface on the moving side of the desired narrowing. The search samples sections in 13 orientations on the current fixed body. It favours a nearby narrow bridge or a straight stem meeting a wider body. The worker checks the proposed frame on the full-resolution solid before showing it. It keeps the cut gap and resets frame spin to zero. Existing strokes stay at their original coordinates until **Test cut** replays them. An independently positioned mount and its axes keep their settings.
+
+A search can miss a curved or very short neck, find a different narrowing along the limb or reject a cut that would move more than 80% of the remaining volume. A uniform bar may have no usable narrowing. If there are competing choices or no clear candidate, the draft stays unchanged. Try another point closer to the intended attachment or place the frame manually. **Cancel** stops a running search. A proposed split does not establish room for a joint or predict how it will print.
 
 ## Position the cut in 3D
 
@@ -46,6 +57,8 @@ The brush can reach through thin walls. Use a small radius near other features a
 Strokes stay at their model coordinates when you adjust the plane. **Test cut** replays them against the new split. If a stroke no longer fits, undo it or clear the strokes and paint again. Use a moving point to keep the same body selected across volume changes. **Swap parts** exchanges the roles of the two finished shapes.
 
 ## Scarab example
+
+To try **Smart select** at **Original · 1×**, choose **Top**. On the right front leg, click near the bend around (18, −30, 0) mm. A pick near (17.9, −29.5, −0.1) mm suggested a frame around (16.7, −24, −1.4) mm in the [browser test](performance.md#smart-select-on-the-scarab). Some picks closer to the body gave no clear result. Use **Test cut** to inspect the blue part. The printed examples use the hand-tuned placement below.
 
 Open the original `scarab2.stl`, choose **Enlarge · 2×**, then **Use scarab leg example** under **Cut plane**. Choose **Test cut** to reveal the joint controls. The preset aligns the socket with the root. The table below gives the original 1× values. At 2× the coordinates and box dimensions double. Angles and cut gap stay fixed. This is a stored example for the supplied file. It does not detect legs in other models.
 

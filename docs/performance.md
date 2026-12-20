@@ -6,6 +6,12 @@ During [cut placement](articulation.md#position-the-cut-in-3d), the viewer colou
 
 Run `npm run smoke -- --preview` to check the example section and controls. With the [local scarab](../README.md#testing), add `--scarab --shots` to capture the focused 2× section in `shots/leg-section.png`. The timings below predate the live section. They do not measure drag latency.
 
+## Smart select on the scarab
+
+The model worker samples the display approximation of the remaining fixed body, ranks local narrowings and checks candidate cuts against the original resolution. The search returns just the editable plane and selection settings. **Test cut** performs a fresh split with any adjustments and saved strokes, then transfers the display meshes and rims.
+
+On 2026-12-20 the local production run with `--preview --scarab --shots` used headless Chromium 156.0.8078.4 on an Apple M1 Max with 32 GB RAM. At 1×, a moving point near (17.9, −29.5, −0.1) mm on the right front leg gave a suggested section of approximately 15.33 mm². Smart select took 6.33 s and Test cut took 3.38 s. These are individual worker job durations. The surrounding browser intervals included main-thread tasks of 82 ms and 191 ms respectively. The timings exclude file import and do not establish interaction latency. The later 2× joint and mirror checks use the stored preset.
+
 ## Six-leg assembly at 2× (2026-12-18)
 
 Measured on an Apple M1 Max with 32 GB RAM, Chromium 156.0.8078.4 headless, local production build at commit `ce8c404`. These are single-run job durations from the status line. They exclude selecting the file, final painting and writing the download to disk.

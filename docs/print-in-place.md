@@ -10,7 +10,7 @@ The original straight stem ran into a bend in the leg. About 56% of its intended
 
 The overlap check measures the fraction of a 3.4 mm diameter, 1.8 mm deep central cylinder inside the trimmed moving part. Below 85% the builder asks for a new placement or larger model. This is a geometric heuristic. A passing result does not establish strength. The socket warning measures the volume added to the fixed part by the housing before hollowing. It can reveal a visible bulge.
 
-The following measurements describe the front-leg preset only. For the other legs see the [six-leg table](assembly.md#try-the-six-leg-scarab).
+The following measurements describe the front-leg preset only. A [Smart select](articulation.md#smart-select) proposal can place the cut and socket elsewhere. Recheck the attachment and print a fit sample for a changed design. For the other legs see the [six-leg table](assembly.md#try-the-six-leg-scarab).
 
 | Model scale | Socket outside the original contour | Central anchor overlap | Gap at rest |
 | ----------- | ----------------------------------: | ---------------------: | ----------: |

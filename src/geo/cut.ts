@@ -41,16 +41,17 @@ export function sample(api: CsgApi) {
 }
 
 const proxyTolerance = 0.08;
+export function withProxy<T>(piece: Manifold, use: (proxy: Manifold) => T): T {
+  if (piece.numTri() < 80000) return use(piece);
+  const proxy = piece.simplify(proxyTolerance);
+  try {
+    return use(proxy.isEmpty() ? piece : proxy);
+  } finally {
+    proxy.delete();
+  }
+}
 export function preview(body: Manifold, pieces: Manifold[], removed = 0): Preview {
-  const parts = pieces.map((piece) => {
-    if (piece.numTri() < 80000) return fromManifold(piece);
-    const proxy = piece.simplify(proxyTolerance);
-    try {
-      return fromManifold(proxy.isEmpty() ? piece : proxy);
-    } finally {
-      proxy.delete();
-    }
-  });
+  const parts = pieces.map((piece) => withProxy(piece, fromManifold));
   return { parts, triangles: body.numTri(), removed, bounds: body.boundingBox() };
 }
 
@@ -114,9 +115,9 @@ export function separate(api: CsgApi, scope: CsgScope, source: Manifold, p: Plan
     if (p.mark && markedParts(api, scope, refined, p, p.mark)[1] !== refined[1])
       throw new Error('Brush would move the marked point to the fixed part. Move the mark or adjust the stroke.');
     const combined = scope.keep(api.Manifold.compose(refined));
-    return { sorted: refined, cut: combined, removed: source.volume() - combined.volume(), tools };
+    return { sorted: refined, cut: combined, removed: source.volume() - combined.volume(), tools, tool };
   }
-  return { sorted, cut, removed, tools };
+  return { sorted, cut, removed, tools, tool };
 }
 
 /** Match the display pick to exactly one surviving surface, in fixed / moving order. */

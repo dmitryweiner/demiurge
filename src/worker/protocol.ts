@@ -68,7 +68,7 @@ export interface Job {
   id: number;
   scale?: number;
   file: File | null;
-  kind: 'open' | 'cut' | 'export' | 'coupon' | 'limb' | 'assembly' | 'save';
+  kind: 'open' | 'smart' | 'cut' | 'export' | 'coupon' | 'limb' | 'assembly' | 'save';
   mounts?: Mount[];
   selected?: number;
   plane: Plane;
@@ -81,6 +81,7 @@ export function isJob(value: unknown): value is Job {
     !('kind' in value) ||
     (value.kind !== 'open' &&
       value.kind !== 'cut' &&
+      value.kind !== 'smart' &&
       value.kind !== 'export' &&
       value.kind !== 'coupon' &&
       value.kind !== 'limb' &&
@@ -99,7 +100,7 @@ export function isJob(value: unknown): value is Job {
   if ('selected' in value && (typeof value.selected !== 'number' || !Number.isSafeInteger(value.selected) || value.selected < 0))
     return false;
   if ((value.kind === 'coupon' || value.kind === 'limb') && (!('joint' in value) || value.joint === undefined)) return false;
-  return isPlane(value.plane);
+  return isPlane(value.plane) && (value.kind !== 'smart' || !!value.plane.mark);
 }
 export function isMount(value: unknown): value is Mount {
   return (

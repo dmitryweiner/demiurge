@@ -10,6 +10,13 @@ export interface Section {
   area: number;
 }
 
+export function sectionTransform(p: Plane) {
+  // Manifold slices in XY. Rotate model coordinates into (width, height, normal).
+  return new Matrix4()
+    .set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)
+    .multiply(new Matrix4().makeRotationFromEuler(orientation(p)).transpose());
+}
+
 /** Cache a view of the solid with the cut normal along Z for repeated slices. */
 export class SectionPreview {
   private rotation = new Matrix4();
@@ -23,10 +30,7 @@ export class SectionPreview {
     this.rotated = undefined;
   }
   slice(p: Plane): Section {
-    // Manifold slices in XY. Rotate model coordinates into (width, height, normal).
-    const transform = new Matrix4()
-      .set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)
-      .multiply(new Matrix4().makeRotationFromEuler(orientation(p)).transpose());
+    const transform = sectionTransform(p);
     if (!this.rotated || !this.rotation.equals(transform)) {
       this.dispose();
       this.rotated = this.body.transform(transform.elements);

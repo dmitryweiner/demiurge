@@ -1,3 +1,4 @@
+import { smartSelect } from './smart';
 import { scarabPlane } from './scarab';
 import { readFileSync } from 'node:fs';
 import { initCSG, toManifold } from 'maker-kit/csg/manifold';
@@ -25,6 +26,12 @@ it.runIf(process.env.SCARAB === '1')(
         if (centre.distanceToSquared(target) < mark.distanceToSquared(target)) mark.copy(centre);
       }
       const plane = { ...scarabPlane(1), mark: mark.toArray() };
+      const suggested = smartSelect(api, source, { ...plane, x: 0, y: 0, z: 0, turn: 0, tilt: 0 });
+      const leg = evaluateCut(api, source, suggested, false).parts[1]!;
+      const bounds = new Vector3(Infinity, Infinity, Infinity);
+      for (let i = 0; i < leg.positions.length; i += 3) bounds.min(vertex.fromArray(leg.positions, i));
+      expect(bounds.x).toBeGreaterThan(0);
+      expect(bounds.y).toBeLessThan(-40);
       const cut = evaluateCut(api, source, plane, false);
       expect(cut.parts[1]!.indices.length).toBeLessThan(cut.parts[0]!.indices.length);
       const edge = new Vector3().fromArray(cut.rims!);

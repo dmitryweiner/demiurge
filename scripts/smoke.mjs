@@ -11,6 +11,22 @@ async function setNumber(page, id, value) {
   await page.fill('#' + id + '_n', String(value));
   await page.press('#' + id + '_n', 'Enter');
 }
+async function pickRightRing(page) {
+  const canvas = page.locator('#canvas');
+  await canvas.click({
+    position: await canvas.evaluate((e) => ({
+      x: e.clientWidth / 2 + 0.235 * Math.min(e.clientWidth, e.clientHeight),
+      y: e.clientHeight / 2,
+    })),
+  });
+}
+async function suggestion(page) {
+  await page.waitForSelector('#smartHint:visible');
+  check(await page.isVisible('#restorePlane'), await page.textContent('#smartHint'));
+  check((await page.isVisible('#clearMark')) && (await page.isDisabled('#export')), 'Suggestion did not stay in the draft');
+  check(!(await page.isVisible('#brushModes')), 'Brush enabled before Test cut');
+  await section(page, '98 mm²');
+}
 const separated = async (page) => {
   await page.waitForSelector('#export:enabled, #result.warning', { timeout: 90000 });
   check(await page.isEnabled('#export'), await page.textContent('#result'));
@@ -205,6 +221,12 @@ await app.run(async () => {
     await page.click('#open');
     await (await chooser).setFiles({ name: 'bar.stl', mimeType: 'model/stl', buffer: Buffer.from(box.buffer) });
     await page.waitForSelector('#scale2:visible');
+    await page.click('#top');
+    await setNumber(page, 'plane_x', 3);
+    await page.click('#smart');
+    await page.locator('#canvas').click();
+    await page.waitForSelector('#smartHint.warning');
+    check((await page.inputValue('#plane_x_n')) === '3' && !(await page.isVisible('#clearMark')), 'Failed search changed the draft');
     await setNumber(page, 'plane_x', 13);
     await page.click('#cut');
     await separated(page);
@@ -231,10 +253,33 @@ await app.run(async () => {
     check((await page.locator('#active option').count()) === 2, 'Recut replaced the wrong joint');
     await context.close();
   });
-  await app.step('Brush the split, undo and replay strokes, then reopen a brushed joint', async () => {
+  await app.step('Smart select, adjust the plane, brush, reopen and discard a new suggestion', async () => {
     const { page, context } = await app.open();
     await ready(page);
     await page.click('#top');
+    await page.click('#smart');
+    await pickRightRing(page);
+    await suggestion(page);
+    check(Number(await page.inputValue('#plane_x_n')) > 0, 'Did not find the narrow bridge');
+    if (flags.has('shots')) await page.screenshot({ path: 'shots/smart.png' });
+    await page.click('#restorePlane');
+    check((await page.inputValue('#plane_x_n')) === '-2' && !(await page.isVisible('#clearMark')), 'Suggestion undo lost draft');
+    await page.click('#mark');
+    await pickRightRing(page);
+    const movingPoint = await page.textContent('#markHint');
+    // Cancel in the same task, even on machines that finish the example search in one frame.
+    await page.evaluate(() => {
+      document.querySelector('#smart').click();
+      document.querySelector('#cancel').click();
+    });
+    check(
+      (await page.textContent('#status')) === 'Cancelled' && (await page.textContent('#markHint')) === movingPoint,
+      'Cancel lost the point',
+    );
+    check((await page.inputValue('#plane_x_n')) === '-2' && !(await page.isVisible('#restorePlane')), 'Cancel replaced the draft');
+    await page.click('#smart');
+    await suggestion(page);
+    await setNumber(page, 'plane_x', -2);
     await page.click('#cut');
     await separated(page);
     const base = await download(page, '#export');
@@ -281,12 +326,28 @@ await app.run(async () => {
     await page.waitForSelector('#playback:visible, #result.warning');
     check(await page.isVisible('#playback'), await page.textContent('#result'));
     const project = await download(page, '#save');
+    await page.click('#undo');
+    await ready(page);
+    check(!(await page.isVisible('#clearMark')), 'Undo kept an accepted mark');
+    await page.click('#redo');
+    await page.waitForSelector('#playback:visible');
+    await page.click('#recut');
+    await strokes(2);
+    check(await page.isVisible('#clearMark'), 'Redo lost the mark');
     await page.click('#sample');
     await ready(page);
     const chooser = page.waitForEvent('filechooser');
     await page.click('#load');
     await (await chooser).setFiles({ name: 'brushed.demiurge', mimeType: 'application/octet-stream', buffer: project.bytes });
     await page.click('#recut');
+    await strokes(2);
+    check((await page.isVisible('#clearMark')) && (await page.inputValue('#plane_x_n')) === '-2', 'Smart selection lost on reload');
+    await page.click('#smart');
+    await suggestion(page);
+    await strokes(2);
+    await page.click('#back');
+    await page.click('#recut');
+    check((await page.inputValue('#plane_x_n')) === '-2', 'Discard kept suggested plane');
     await strokes(2);
     await page.click('#undoStroke');
     await strokes(1);
@@ -315,6 +376,10 @@ await app.run(async () => {
       const { context, page } = await offline(app, { ready });
       await section(page, '98 mm²');
       await page.click('#top');
+      await page.click('#smart');
+      await pickRightRing(page);
+      await suggestion(page);
+      await setNumber(page, 'plane_x', -2);
       await page.click('#cut');
       await separated(page);
       await page.click('#addPatch');
@@ -381,6 +446,19 @@ await app.run(async () => {
         .locator('#canvas')
         .click({ position: await page.locator('#canvas').evaluate((e) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })) });
       check((await page.textContent('#result')).includes('orange'), 'Pick did not move the plane');
+      // Pick the right front leg near (18, -30, 0) mm in the default desktop top view.
+      await page.click('#smart');
+      const canvas = page.locator('#canvas');
+      await canvas.click({ position: await canvas.evaluate((e) => ({ x: e.clientWidth / 2 + 64, y: e.clientHeight / 2 + 105 })) });
+      await page.waitForSelector('#smartHint:visible', { timeout: 90000 });
+      check(await page.isVisible('#restorePlane'), await page.textContent('#smartHint'));
+      await section(page, 'mm²');
+      await report();
+      console.log(await page.textContent('#markHint'));
+      if (flags.has('shots')) await page.screenshot({ path: 'shots/smart-leg.png' });
+      await page.click('#cut');
+      await separated(page);
+      await report();
       await page.click('#scale2');
       await page.waitForSelector('#scale1:enabled');
       check((await page.textContent('#info')).startsWith('120 × 211.6'), 'Model did not double in size');

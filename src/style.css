@@ -27,6 +27,7 @@ p {
   margin-block: 10px;
 }
 #brushError,
+#smartHint.warning,
 #result.warning {
   color: var(--warn);
 }
@@ -102,6 +103,7 @@ summary {
   margin-block-end: 8px;
   flex-wrap: wrap;
 }
+#suggestions button,
 #mark {
   flex: 1;
 }
@@ -119,6 +121,7 @@ summary {
   text-transform: none;
 }
 #brushModes [aria-pressed='true'],
+#smart[aria-pressed='true'],
 #mark[aria-pressed='true'] {
   border-color: var(--accent-strong);
   color: var(--accent-strong);

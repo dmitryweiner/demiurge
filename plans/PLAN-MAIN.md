@@ -7,6 +7,7 @@ As of 2026-12-20, Phase 0 demonstrated feasibility and Phase 1 is in progress. [
 - **Working today.** Import one closed solid, mark the moving side independently of the bounded cut and create independent recessed or external ball joints or hinges on a common fixed body. Edit accepted cuts, change mount positions and axes, adjust per-joint clearance and travel, mirror placements, inspect poses, play motion, undo, redo, save and reopen projects. Export full-resolution parts together at rest. See [first cut](../docs/articulation.md) and [assemblies](../docs/assembly.md).
 - **Cut placement.** [Position the cut in 3D](../docs/articulation.md#position-the-cut-in-3d) with three rotation rings, gold arrows along the normal and **Focus cut**. A separate worker clips the display mesh at the centre plane, including holes. The section area and side colours help with placement. **Test cut** checks the full-resolution solid.
 - **Manual selection.** The worker matches a surface mark to one surviving piece within about 0.10 mm. A mark that was removed, misses the surface or matches both pieces blocks the cut. Unmarked cuts retain volume selection and manual swap. **Edit cut** preserves the mount and axes. **Preview joint** checks subsequent joints before accepting the change. **Discard edits** restores the previous assembly.
+- **[Smart select](../docs/articulation.md#smart-select).** Click a limb or search from an existing moving point. The model worker samples sections of the fixed body left by earlier joints, ranks narrowings and verifies a bounded split at full resolution. A clear candidate becomes an editable Cut plane. Ambiguous, cancelled and failed searches leave the draft intact. **Undo suggestion** restores the prior draft. **Test cut** replays strokes before Brush becomes available. The search can miss short or curved necks and does not check joint fit.
 - **[Brush](../docs/articulation.md#refine-the-boundary-with-brush).** After **Test cut** separates exactly two solids, add or remove local patches, inspect both cut rims and undo or replay strokes. The worker rebuilds the full-resolution solids before accepting each stroke. Brushed cuts use a local hardware trim and can restrict travel. The print results below apply to unbrushed designs.
 - **[Project files](../docs/assembly.md#project-files).** Open versions 1–4. Save version 4 for nonzero frame spin, version 3 for brush strokes without spin and version 2 otherwise.
 - **Scarab baseline.** The supplied model has hand-tuned one-leg and six-leg presets. Both six-leg sizes round-tripped through STL with seven solids and approximately 0.298 mm minimum rest gap at each joint. Collision tests sample poses. They leave continuous travel, twist and printability unverified. See [performance](../docs/performance.md).
@@ -15,15 +16,13 @@ As of 2026-12-20, Phase 0 demonstrated feasibility and Phase 1 is in progress. [
 
 ### Verification
 
-The [cut placement release](https://github.com/dmitryweiner/demiurge/commit/6f5f7ba7459ddba5e2033e70482459ad1ffe5eea) passed [CI and Pages](https://github.com/dmitryweiner/demiurge/actions/runs/50595435902). The local `--preview --scarab --shots` run covered the focused section, front leg and mirrored pair at 2×. During the documentation review, `npm run check` passed with 58 tests and 5 optional large-model tests skipped. All local Markdown links resolved. The production browser suite (`npm run smoke -- --preview`) passed, including phone controls and offline use. See [test commands](../README.md#testing) for the separate large-model tests.
+The [cut placement release](https://github.com/dmitryweiner/demiurge/commit/6f5f7ba7459ddba5e2033e70482459ad1ffe5eea) passed [CI and Pages](https://github.com/dmitryweiner/demiurge/actions/runs/50595435902). For Smart select, `npm run check` passed with 63 tests and 5 optional large-model tests skipped. New geometry tests cover curved roots, two competing necks, uniform bars, adjacent limbs and a second selection on the remaining fixed body. The production Chromium suite covered cancellation, failed and successful picks, plane edits, Brush, undo, redo, discard, project reload, phone controls and offline operation.
+
+The separate `SCARAB=1` suite passed all three tests. The local `--preview --scarab --shots` run covered a [1× Smart select and Test cut](../docs/performance.md#smart-select-on-the-scarab) and the 2× preset and mirrored pair. The new selection has no physical print result. See [test commands](../README.md#testing).
 
 ### Suggested next increment
 
-**Smart select** is the next [selection refinement](#11-selection-refinements). The scarab buttons apply stored presets. Arbitrary STLs still require manual placement.
-
-1. Start from a moving point and propose an editable bounded plane at a nearby narrowing. Keep the draft intact if there is no clear candidate. Test curved roots, adjacent limbs and ambiguous choices.
-2. Run the search in the [model worker](../src/worker/model.worker.ts) on the fixed body left by earlier joints. Reuse the [plane format](../src/worker/protocol.ts) and [full-resolution separation check](../src/geo/cut.ts) before offering Brush.
-3. Let the user inspect and adjust the proposal with **Cut plane**, run **Test cut**, refine with **Brush** and accept with **Preview joint**. Check discard, undo and project reload.
+Evaluate Smart select on more attachment shapes and pick positions. Some nearby clicks on the front leg gave no clear match. Compare finer local sampling with the current 13 orientations, including the cost of full-resolution checks. Keep the manual fallback and avoid cutting through adjacent legs. Separately, the next Phase 1 print work is to check the 2× middle and rear samples and record their fit.
 
 ## Product
 
@@ -93,9 +92,9 @@ Exit test: demonstrate forward/backward and outward/inward leg motion. Sample th
 Use the editable Cut plane selection for both tools.
 
 1. **Brush is available** after a successful two-body split. Users can add or remove patches, inspect the boundary and undo strokes. Brush cannot remove a bridge that prevents the initial split.
-2. **Smart select is planned.** Start from a click on the leg and search for a nearby narrowing. Preview the candidate boundary and let the user refine or replace it if ambiguous.
+2. **Smart select is available.** Start from a click on the leg or reuse a moving point. Inspect the proposed section, adjust or undo the plane and run **Test cut**. If there is no clear candidate, pick again or use the manual controls.
 
-The exit test is to select a leg with Smart select, correct the selection with Brush and adjust the separation with Cut plane. Verify that adjacent legs remain intact and that undo restores each previous selection. Extend [the first cut guide](../docs/articulation.md).
+The [first cut guide](../docs/articulation.md#smart-select) combines both tools with plane adjustment. Synthetic fixtures check that the adjacent limb stays intact after a brush correction. The browser suite exercises draft, stroke and assembly undo. The scarab presets remain separate hand-tuned placements.
 
 ### 2. Editable mechanisms and standard components
 
