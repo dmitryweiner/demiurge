@@ -49,7 +49,10 @@ it('rejects equally strong necks on opposite sides of a marked hub', () => {
   const body = scope.keep(
     api.Manifold.union([box(0, 0, 50, 5, 5), box(0, 0, 10, 14, 14), box(-23, 0, 10, 14, 14), box(23, 0, 10, 14, 14)]),
   );
-  expect(() => smartSelect(api, body, { ...draft, mark: [0, 0, 7] })).toThrow(/Several narrowings/);
+  const marked: Plane = { ...draft, mark: [0, 0, 7], strokes: [{ grow: 1, radius: 1, points: [[5, 0, 2.5]] }] };
+  const original = structuredClone(marked);
+  expect(() => smartSelect(api, body, marked)).toThrow(/Several narrowings/);
+  expect(marked).toEqual(original);
 });
 
 it('follows a bent root away from the model axes', () => {
@@ -101,5 +104,24 @@ it('keeps the adjacent limb intact and searches only the fixed prefix of an asse
     expect(model.suggest([], right)).toEqual(p);
   } finally {
     model.dispose();
+  }
+});
+
+it('isolates the same short oblique neck from nearby marks without clipping its neighbour', () => {
+  // Two 5 × 5 mm stems with just 1 mm between the base and each wider end.
+  const ends = [-7, 7].map((y) => box(2.5, y, 4, 9, 9));
+  const raw = scope.keep(api.Manifold.union([box(-32.5, 0, 64, 32, 32), box(0, -7, 3, 5, 5), box(0, 7, 3, 5, 5), ...ends]));
+  const frame = planeFrame({ ...draft, turn: 45, tilt: 19.47, spin: 0 });
+  const body = scope.keep(raw.transform(frame.elements));
+  const neighbour = scope.keep(ends[0]!.transform(frame.elements));
+  for (const x of [2.5, 3]) {
+    const mark = new Vector3(x, 11.5, 0).applyMatrix4(frame).toArray();
+    const plane = smartSelect(api, body, { ...draft, gap: 0.3, mark });
+    const centre = new Vector3(plane.x, plane.y, plane.z).applyMatrix4(frame.clone().invert());
+    expect(centre.distanceTo(new Vector3(0, 7, 0))).toBeLessThan(0.35);
+    const { sorted, removed, tool } = separate(api, scope, body, plane);
+    expect(removed).toBeCloseTo(25 * plane.gap);
+    expect(neighbour.minGap(tool, 10)).toBeGreaterThan(6);
+    expect(scope.keep(neighbour.subtract(sorted[0]!)).volume()).toBeCloseTo(0, 8);
   }
 });

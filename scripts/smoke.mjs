@@ -491,15 +491,27 @@ await app.run(async () => {
         .locator('#canvas')
         .click({ position: await page.locator('#canvas').evaluate((e) => ({ x: e.clientWidth / 2, y: e.clientHeight / 2 })) });
       check((await page.textContent('#result')).includes('orange'), 'Pick did not move the plane');
-      // Pick the right front leg near (18, -30, 0) mm in the default desktop top view.
-      await page.click('#smart');
+      // Re-pick two points on the front leg in Top. The inner pick needs the local search.
       const canvas = page.locator('#canvas');
-      await canvas.click({ position: await canvas.evaluate((e) => ({ x: e.clientWidth / 2 + 64, y: e.clientHeight / 2 + 105 })) });
-      await page.waitForSelector('#smartHint:visible', { timeout: 90000 });
-      check(await page.isVisible('#restorePlane'), await page.textContent('#smartHint'));
-      await section(page, 'mm²');
-      await report();
-      console.log(await page.textContent('#markHint'));
+      async function suggestLeg(dx, dy) {
+        await page.click('#smart');
+        await canvas.click({
+          position: await canvas.evaluate((e, [x, y]) => ({ x: e.clientWidth / 2 + x, y: e.clientHeight / 2 + y }), [dx, dy]),
+        });
+        await page.waitForSelector('#smartHint:visible', { timeout: 90000 });
+        check(await page.isVisible('#restorePlane'), await page.textContent('#smartHint'));
+        await section(page, 'mm²');
+        await report();
+        console.log(await page.textContent('#markHint'), await page.textContent('#sectionArea'));
+        const x = Number(await page.inputValue('#plane_x_n'));
+        const y = Number(await page.inputValue('#plane_y_n'));
+        const z = Number(await page.inputValue('#plane_z_n'));
+        check(Math.hypot(x - 16.6, y + 24.4, z + 1.2) < 1.5, 'Suggestion missed the front leg narrowing');
+      }
+      await suggestLeg(62, 89);
+      await page.click('#restorePlane');
+      check(!(await page.isVisible('#clearMark')), 'Undo kept the first mark');
+      await suggestLeg(64, 105);
       if (flags.has('shots')) await page.screenshot({ path: 'shots/smart-leg.png' });
       await page.click('#cut');
       await separated(page);

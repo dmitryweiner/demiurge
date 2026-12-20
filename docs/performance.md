@@ -10,7 +10,27 @@ Run `npm run smoke -- --preview` to check the example section and controls. With
 
 The model worker samples the display approximation of the remaining fixed body, ranks local narrowings and checks candidate cuts against the original resolution. The search returns just the editable plane and selection settings. **Test cut** performs a fresh split with any adjustments and saved strokes, then transfers the display meshes and rims.
 
-On 2026-12-20 the local production run with `--preview --scarab --shots` used headless Chromium 156.0.8078.4 on an Apple M1 Max with 32 GB RAM. At 1×, a moving point near (17.9, −29.5, −0.1) mm on the right front leg gave a suggested section of approximately 15.33 mm². Smart select took 6.33 s and Test cut took 3.38 s. These are individual worker job durations. The surrounding browser intervals included main-thread tasks of 82 ms and 191 ms respectively. The timings exclude file import and do not establish interaction latency. The later 2× joint and mirror checks use the stored preset.
+### Nearby picks at original scale
+
+The first pass checks 13 orientations. If none succeeds and the limit of three full-resolution rejections has not been reached, the worker tries 12 intermediate orientations. For each it samples up to 16 sections per side at the original spacing, offset by half a step. It uses both sides to score the narrowing and considers centres within eight steps of the mark. The step is the larger of the bounding box diagonal divided by 160 and half the cut gap. Competing verified cuts at distinct roots still require a new mark.
+
+The local comparison on 2026-12-20 replayed 11 unrounded surface hits from the right front leg in Chromium **Top** view on the original solid in Node 24.21.0. In the default desktop smoke viewport the pixel offsets from the canvas centre were (62, 89), (64, 105), (61, 89), (63, 89), (62, 90), (62, 88), (62, 92), (63, 96), (64, 100), (64, 104) and (64, 106). Re-pick the surface rather than typing the rounded coordinates. Even a small change in X or Y can hit a different face.
+
+| Search                   | Verified splits | Centres within 1.5 mm of (16.6, −24.4, −1.2) mm | Full-resolution checks | Median per full check |
+| ------------------------ | --------------: | ----------------------------------------------: | ---------------------: | --------------------: |
+| Original 13 orientations |            8/11 |                                            7/11 |                     12 |                2.37 s |
+| With local retry         |           11/11 |                                           10/11 |                     15 |                2.34 s |
+
+The three recovered picks each needed one full-resolution check. The eight previous centres stayed unchanged. The last pick, near (17.9, −29.8, −0.3) mm, still gave a cut farther along the leg at (16.8, −27.4, −0.8) mm. The radius above describes this cluster only. A verified split need not match the intended attachment. These single trials on one limb do not estimate success on other models.
+
+The production smoke test re-picks the first two points in headless Chromium 156.0.8078.4 on an Apple M1 Max with 32 GB RAM. Run `npm run smoke -- --preview --scarab --shots` with the local model.
+
+| Moving point (mm)   | Suggested centre (mm) |   Section | Smart select |
+| ------------------- | --------------------- | --------: | -----------: |
+| (17.3, −25, 0.4)    | (16.6, −24.7, −1)     | 12.36 mm² |       4.83 s |
+| (17.9, −29.5, −0.1) | (16.7, −24, −1.4)     | 15.33 mm² |       6.30 s |
+
+The test undid the first suggestion and ran **Test cut** on the second in 3.41 s. Times are individual worker job durations excluding import. The surrounding intervals recorded main-thread tasks of 86 and 50 ms for the first search, none over the threshold for the second and 194 ms for Test cut. They do not measure interaction latency. The subsequent 2× joint and mirror checks use the stored preset.
 
 ## Six-leg assembly at 2× (2026-12-18)
 
