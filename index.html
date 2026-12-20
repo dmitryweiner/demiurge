@@ -57,12 +57,14 @@
             </div>
             <p>Resizing resets the cut. Joint dimensions and clearances stay in millimetres.</p>
           </div>
+          <button class="btn wide" id="projectGap" aria-haspopup="dialog" aria-controls="gapDialog" disabled>Project clearance</button>
+          <p id="gapPending" hidden>Preview or discard the joint edits before changing project clearance.</p>
         </section>
         <section class="card" id="sixExample" hidden>
           <h2>Scarab example</h2>
           <p>
-            Six recessed ball joints with 0.30 mm clearance. Travel is ±8° for the front and middle pairs and ±5° for the rear pair. Swing
-            relief trims the middle and rear legs. At 2× there is more space for the sockets.
+            Six recessed ball joints use the project clearance. Travel is ±8° for the front and middle pairs and ±5° for the rear pair.
+            Swing relief trims the middle and rear legs. At 2× there is more space for the sockets.
           </p>
           <button class="btn primary wide" id="six">Build all six legs</button>
         </section>
@@ -138,6 +140,7 @@
             <summary>Calibrate clearance</summary>
             <p>Try this gap on a 22 × 10 × 8 mm sample before printing the model. The stem is horizontal and the hinge axis is vertical.</p>
             <button class="btn wide" id="coupon">Download fit sample · STL</button>
+            <button class="btn wide" id="copyGap" aria-haspopup="dialog" aria-controls="gapDialog">Copy clearance to project…</button>
           </details>
           <button class="btn primary wide" id="build">Preview joint</button>
           <div id="playback" hidden>
@@ -166,6 +169,20 @@
           <button class="btn wide" id="export" disabled>Download test cut · STL</button>
         </section>
       </aside>
+    </div>
+    <div class="modal" id="gapDialog" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="gapTitle" aria-describedby="gapSummary">
+        <h2 id="gapTitle">Project clearance</h2>
+        <div class="modal-body">
+          <p id="gapSummary"></p>
+          <div id="gapSetting"></div>
+          <p>One-sided gap between joint surfaces. Applying checks the assembly and keeps custom clearances and cut gaps unchanged.</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="cancelGap">Cancel</button>
+          <button class="btn primary" id="applyGap">Apply clearance</button>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

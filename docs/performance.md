@@ -42,6 +42,12 @@ The production smoke test re-picks four points in headless Chromium 156.0.8078.4
 
 The test undid the first two suggestions, checked that the warning left the draft unchanged and ran **Test cut** on the final suggestion in 3.31 s. Times are individual worker job durations excluding import. The surrounding intervals recorded main-thread tasks of 78 ms for the first search and 184 ms for Test cut. They do not measure interaction latency. The subsequent 2× joint and mirror checks use the stored preset.
 
+## Changing the project clearance
+
+In the 2026-12-20 production smoke run, the 2× mirrored front pair exported at the initial 0.30 mm clearance with 2,191,442 triangles. Cancelling a change to 0.25 mm kept the 0.30 mm design. Repeating the change after cancellation took 20.99 s in the model worker, including reloading the source after worker termination. Both joints reported a minimum rest gap of at least 0.248 mm on the faceted solids. This single Chromium run used the same machine as the nearby picks. It does not establish physical fit.
+
+Run `npm run smoke -- --preview --scarab --shots` with the local file. The standard suite also checks a [smaller pair with an override](assembly.md#try-two-different-clearances), including a rejected change and export of the last accepted assembly.
+
 ## Six-leg assembly at 2× (2026-12-18)
 
 Measured on an Apple M1 Max with 32 GB RAM, Chromium 156.0.8078.4 headless, local production build at commit `ce8c404`. These are single-run job durations from the status line. They exclude selecting the file, final painting and writing the download to disk.

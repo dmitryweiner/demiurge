@@ -22,10 +22,11 @@ For the six-leg project, try the **2×** middle and rear samples first. The larg
 ## Try a small sample
 
 1. Test the cut on the example link or your model. Choose Ball or Hinge.
-2. Set **Clearance** between 0.15 and 0.50 mm in 0.05 mm steps. Open **Calibrate clearance** and choose **Download fit sample**. The filename records the type and gap. Each sample uses a fixed 0.30 mm cut gap and an 8° test range. It follows the selected joint type, socket style and clearance. It does not copy the current placement, swing relief or print orientation. Repeat at nearby settings to compare.
+2. Use the project value or enable **Custom clearance** to try a different **Clearance** between 0.15 and 0.50 mm. The slider moves in 0.05 mm steps. Open **Calibrate clearance** and choose **Download fit sample**. The filename records the type and gap. Each sample uses a fixed 0.30 mm cut gap and an 8° test range. It follows the selected joint type, socket style and clearance. It does not copy the current placement, swing relief or print orientation. Repeat at nearby settings to compare.
 3. Each sample measures 22 × 10 × 8 mm with both halves on the bed. The ball sample has a horizontal stem. The hinge sample has a vertical pin. Use the intended filament, layer height, line width and slicer profile. Keep both shells in their relative positions.
 4. Check the layer preview for fused gaps, enclosed supports, unsupported islands, first-layer expansion and bridging. The software does not plan supports or verify these conditions. A different joint orientation can change the result.
-5. Print the sample and record the smallest gap that moves freely and stays captive. Set this value in **Clearance**, preview the actual joint again and check the complete model in the slicer.
+5. Print the sample and record the smallest gap that moves freely and stays captive. Set this value in **Clearance**. With an existing assembly, preview the joint to accept its custom value. Check the complete model in the slicer.
+6. To use this value on other joints, open **Calibrate clearance** and choose **Copy clearance to project…**. Review the number of linked joints and choose **Apply clearance**. The button is disabled if the values already match or the assembly has pending edits. The custom joint stays independent. To link it too, clear **Custom clearance** and preview again. See [project clearance and recovery](assembly.md#project-clearance).
 
 ## Geometry
 

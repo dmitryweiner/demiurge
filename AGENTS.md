@@ -10,5 +10,5 @@ Start with the [implementation checkpoint](plans/PLAN-MAIN.md#implementation-che
 
 ## Scripts
 
-- `scripts/smoke.mjs` runs the Chromium checks. Use `npm run smoke -- --preview --scarab` for four surface picks, ambiguity recovery and mirrored export with the local STL. See [testing](README.md#testing) for other flags.
+- `scripts/smoke.mjs` runs the Chromium checks. Use `npm run smoke -- --preview --scarab` for four surface picks, ambiguity recovery, mirrored export and clearance changes with the local STL. See [testing](README.md#testing) for other flags.
 - `scripts/icons.mjs` regenerates PWA icons from `public/icon.svg` with `npm run icons`.

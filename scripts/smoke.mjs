@@ -260,6 +260,83 @@ await app.run(async () => {
     check((await page.inputValue('#joint_y_n')) === '0' && (await page.inputValue('#joint_turn_n')) === '0', 'Mount did not realign');
     await context.close();
   });
+  await app.step('Apply project clearance, keep overrides, reopen and roll back interference', async () => {
+    const { page, context } = await app.open();
+    await ready(page);
+    const box = new STLExporter().parse(new Mesh(new BoxGeometry(25, 10, 10)), { binary: true });
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#open');
+    await (await chooser).setFiles({ name: 'pair.stl', mimeType: 'model/stl', buffer: Buffer.from(box.buffer) });
+    await page.waitForSelector('#scale2:visible');
+    const gap = async () => Number(await page.inputValue('#joint_gap_n'));
+    const project = async () => page.textContent('#projectGap');
+    const applyGap = async (value) => {
+      await page.click('#projectGap');
+      await page.fill('#project_gap_n', String(value));
+      await page.click('#applyGap');
+      await page.waitForSelector('#open:enabled');
+    };
+    await setNumber(page, 'plane_x', 4.8);
+    await page.click('#cut');
+    await separated(page);
+    check(await page.isDisabled('#joint_gap_n'), 'First joint should follow project clearance');
+    await page.check('#joint_customGap');
+    await page.click('#build');
+    await page.click('#mirror');
+    await page.waitForSelector('#active option:nth-child(2)', { state: 'attached' });
+    check(await page.isChecked('#joint_customGap'), 'Mirror lost an equal override');
+    await page.uncheck('#joint_customGap');
+    await page.click('#build');
+    await page.waitForSelector('#save:enabled');
+    await applyGap(0.25);
+    check((await gap()) === 0.25 && (await project()).includes('0.25'), 'Linked clearance did not change');
+    await page.click('#undo');
+    await page.waitForSelector('#save:enabled');
+    check((await gap()) === 0.3 && (await project()).includes('0.30'), 'Undo lost the project default');
+    await page.click('#redo');
+    await page.waitForSelector('#save:enabled');
+    check((await gap()) === 0.25, 'Redo lost inherited clearance');
+    const saved = await download(page, '#save');
+    await page.click('#sample');
+    await ready(page);
+    check((await project()).includes('0.30'), 'Example kept a previous default');
+    const load = page.waitForEvent('filechooser');
+    await page.click('#load');
+    await (await load).setFiles({ name: 'pair.demiurge', mimeType: 'application/octet-stream', buffer: saved.bytes });
+    await page.waitForSelector('#save:enabled');
+    check((await gap()) === 0.3 && (await page.isChecked('#joint_customGap')), 'Reopening lost the override');
+    await page.getByText('Calibrate clearance').click();
+    const sample = await download(page, '#coupon');
+    check(sample.name.includes('0.30mm'), 'Calibration used the project instead of the override');
+    await page.click('#copyGap');
+    check(Number(await page.inputValue('#project_gap_n')) === 0.3, 'Calibration did not copy the gap');
+    await page.keyboard.press('Escape');
+    check((await project()).includes('0.25'), 'Closing calibration changed the project');
+    await page.selectOption('#active', '1');
+    check((await gap()) === 0.25 && (await page.isDisabled('#joint_gap_n')), 'Reopening lost the linked value');
+    await applyGap(0.5);
+    check(
+      (await page.textContent('#result')).includes('Joint 2') && (await gap()) === 0.25 && (await project()).includes('0.25'),
+      'Failed update changed the design',
+    );
+    check((await page.isDisabled('#undo')) && (await page.isEnabled('#save')), 'Failed update changed history');
+    check((await page.textContent('#result')).includes('kept'), 'Failed update did not explain recovery');
+    check(binaryStl((await download(page, '#export')).bytes)?.triangles > 0, 'Previous assembly unavailable');
+    await page.selectOption('#active', '0');
+    await page.click('#add');
+    await setNumber(page, 'plane_x', 0);
+    await page.click('#cut');
+    await page.waitForSelector('#build:visible');
+    check((await gap()) === 0.25 && !(await page.isChecked('#joint_customGap')), 'Add joint copied an override');
+    await page.click('#back');
+    await page.click('#reset');
+    await ready(page);
+    check((await project()).includes('0.25'), 'Reset cleared the default');
+    await page.click('#scale2');
+    await page.waitForSelector('#scale1:enabled');
+    check((await project()).includes('0.25'), 'Resizing cleared the default');
+    await context.close();
+  });
   await app.step('Edit the second attachment of an imported STL and keep the first', async () => {
     const { page, context } = await app.open();
     await ready(page);
@@ -413,6 +490,15 @@ await app.run(async () => {
     await separated(page);
     await page.click('#addPatch');
     check((await horizontalOverflow(page)) === 0, 'Brush controls overflow');
+    await page.click('#projectGap');
+    await setNumber(page, 'project_gap', 0.25);
+    check((await horizontalOverflow(page)) === 0, 'Project clearance overflow');
+    if (flags.has('shots')) await page.screenshot({ path: 'shots/clearance-phone.png' });
+    await page.click('#applyGap');
+    check(
+      Number(await page.inputValue('#joint_gap_n')) === 0.25 && (await page.isVisible('#build')),
+      'Changing the default lost the initial split',
+    );
     await page.click('#orbit');
     await page.click('#sheetClose');
     await page.click('#sheetOpen');
@@ -422,6 +508,9 @@ await app.run(async () => {
     await app.step('Offline geometry worker', async () => {
       const { context, page } = await offline(app, { ready });
       await section(page, '98 mm²');
+      await page.click('#projectGap');
+      await setNumber(page, 'project_gap', 0.25);
+      await page.click('#applyGap');
       await page.click('#top');
       await page.click('#smart');
       await pickRightRing(page);
@@ -429,6 +518,19 @@ await app.run(async () => {
       await setNumber(page, 'plane_x', -2);
       await page.click('#cut');
       await separated(page);
+      check(Number(await page.inputValue('#joint_gap_n')) === 0.25, 'Offline clearance lost');
+      await page.check('#joint_customGap');
+      await setNumber(page, 'joint_gap', 0.35);
+      await page.getByText('Calibrate clearance').click();
+      await page.click('#copyGap');
+      await page.click('#applyGap');
+      check(
+        (await page.textContent('#projectGap')).includes('0.35') && (await page.isChecked('#joint_customGap')),
+        'Copy changed the override',
+      );
+      await page.uncheck('#joint_customGap');
+      await page.click('#undo');
+      check(Number(await page.inputValue('#joint_gap_n')) === 0.25, 'Undo lost initial split or default');
       await page.click('#addPatch');
       const canvas = page.locator('#canvas');
       await canvas.click({ position: await canvas.evaluate((e) => ({ x: e.clientWidth / 2 - 3, y: e.clientHeight / 2 - 14 })) });
@@ -580,6 +682,21 @@ await app.run(async () => {
       check(parsed?.triangles > 2000000, 'Lost original resolution');
       console.log(parsed);
       await report();
+      await page.click('#projectGap');
+      await setNumber(page, 'project_gap', 0.25);
+      await page.click('#applyGap');
+      await page.click('#cancel');
+      check((await page.textContent('#projectGap')).includes('0.30') && (await page.isEnabled('#save')), 'Cancel changed the profile');
+      await page.click('#projectGap');
+      await setNumber(page, 'project_gap', 0.25);
+      await page.click('#applyGap');
+      await page.waitForSelector('#save:enabled', { timeout: 90000 });
+      await report();
+      for (const index of ['0', '1']) {
+        await page.selectOption('#active', index);
+        check(Number(await page.inputValue('#joint_gap_n')) === 0.25 && (await page.isDisabled('#joint_gap_n')), 'Linked preset gap lost');
+        console.log(await page.textContent('#result'));
+      }
       await context.close();
     });
 });

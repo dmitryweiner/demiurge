@@ -12,7 +12,7 @@ serveJobs<Job, Preview | Plane | ArrayBuffer>({
   isJob,
   async handle(job, progress) {
     if (job.kind === 'save') {
-      const bytes = await pack(job.file, job.scale ?? 1, job.mounts ?? []).arrayBuffer();
+      const bytes = await pack(job.file, job.scale ?? 1, job.mounts ?? [], job.clearance).arrayBuffer();
       return { result: bytes, transfer: [bytes] };
     }
     const api = await ready;

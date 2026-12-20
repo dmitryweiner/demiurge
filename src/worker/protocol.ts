@@ -1,3 +1,4 @@
+import { isClearance, matchesClearance } from '../clearance';
 import type { SurfaceMesh } from 'maker-kit/3d/mesh';
 export type Mark = [number, number, number];
 export interface Stroke {
@@ -21,6 +22,7 @@ export interface Plane {
   turn: number;
 }
 export interface Joint {
+  customGap?: boolean;
   axis?: Pick<Plane, 'turn' | 'tilt'>;
   type: 'ball' | 'hinge';
   x: number;
@@ -70,6 +72,7 @@ export interface Job {
   file: File | null;
   kind: 'open' | 'smart' | 'cut' | 'export' | 'coupon' | 'limb' | 'assembly' | 'save';
   mounts?: Mount[];
+  clearance?: number;
   selected?: number;
   plane: Plane;
   joint?: Joint;
@@ -96,7 +99,11 @@ export function isJob(value: unknown): value is Job {
   )
     return false;
   if ('joint' in value && value.joint !== undefined && !isJoint(value.joint)) return false;
-  if ('mounts' in value && (!Array.isArray(value.mounts) || !value.mounts.every(isMount))) return false;
+  const mounts = 'mounts' in value ? value.mounts : [];
+  if (!Array.isArray(mounts) || !mounts.every(isMount)) return false;
+  if ('clearance' in value) {
+    if (!isClearance(value.clearance) || !matchesClearance(mounts, value.clearance)) return false;
+  } else if (value.kind === 'save') return false;
   if ('selected' in value && (typeof value.selected !== 'number' || !Number.isSafeInteger(value.selected) || value.selected < 0))
     return false;
   if ((value.kind === 'coupon' || value.kind === 'limb') && (!('joint' in value) || value.joint === undefined)) return false;
@@ -132,9 +139,8 @@ function isJoint(j: unknown): j is Joint {
     typeof j.swap !== 'boolean' ||
     !['x', 'y', 'z', 'roll', 'gap', 'range'].every((k) => Number.isFinite(Reflect.get(j, k))) ||
     !('gap' in j) ||
-    typeof j.gap !== 'number' ||
-    j.gap < 0.15 ||
-    j.gap > 0.5 ||
+    !isClearance(j.gap) ||
+    ('customGap' in j && typeof j.customGap !== 'boolean') ||
     !('range' in j) ||
     typeof j.range !== 'number' ||
     j.range < 1 ||

@@ -262,3 +262,12 @@ summary {
     stroke-width: 20;
   }
 }
+
+#projectGap,
+#copyGap,
+#gapDialog .actions {
+  margin-block-start: 8px;
+}
+#projectGap {
+  font-variant-numeric: tabular-nums;
+}
