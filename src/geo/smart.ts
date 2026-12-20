@@ -18,23 +18,36 @@ interface Candidate {
 }
 
 // Axis, face diagonal and body diagonal normals, sampled in both directions.
+const diagonals = [45, 135, -135, -45];
 const directions = [
   ...[0, 45, 90, 135].map((turn) => ({ turn, tilt: 0 })),
   ...[0, 90, 180, -90].map((turn) => ({ turn, tilt: 45 })),
-  ...[45, 135, -135, -45].map((turn) => ({ turn, tilt: 35.26439 })),
+  ...diagonals.map((turn) => ({ turn, tilt: 35.26439 })),
   { turn: 0, tilt: 90 },
 ];
+
+// Permutations of (±2, ±2, ±1), halfway in slope between face and body diagonals.
+const intermediate = [
+  ...diagonals.map((turn) => ({ turn, tilt: 19.47122 })),
+  ...diagonals.flatMap((turn) => [turn - 18.43495, turn + 18.43495].map((angle) => ({ turn: angle, tilt: 41.81031 }))),
+];
+
+// Half steps join the two short traces at uniform spacing. The outer half
+// supplies context for scoring shoulders beyond the local search radius.
+const primary = { directions, samples: 128, offset: 0.1, limit: 24 };
+const nearby = { directions: intermediate, samples: 16, offset: 0.5, limit: 8 };
+type Pass = typeof primary;
 
 function distanceToBounds({ min, max }: Rect, p: Vector3) {
   return Math.hypot(Math.max(0, min[0] - p.x, p.x - max[0]), Math.max(0, min[1] - p.y, p.y - max[1]));
 }
 
 /** Follow one contour from the mark. Never sum the areas of neighbouring limbs. */
-function trace(body: Manifold, point: Vector3, step: number) {
+function trace(body: Manifold, point: Vector3, step: number, pass: Pass) {
   const slices: Slice[] = [];
   let previous = point;
-  for (let i = 0; i < 128; i++) {
-    const z = point.z + (i + 0.1) * step;
+  for (let i = 0; i < pass.samples; i++) {
+    const z = point.z + (i + pass.offset) * step;
     const scope = new CsgScope();
     try {
       const slice = scope.keep(body.slice(z));
@@ -95,10 +108,10 @@ function neckScore(series: Slice[], i: number, mark: Vector3, step: number, span
 
 export type SearchProgress = (step: number, total: number) => void;
 
-function candidates(proxy: Manifold, draft: Plane, mark: Vector3, span: number, report?: SearchProgress) {
+function candidates(proxy: Manifold, draft: Plane, mark: Vector3, span: number, pass: Pass, report?: SearchProgress) {
   const found: Candidate[] = [];
   const step = Math.max(span / 160, draft.gap / 2);
-  for (const [index, direction] of directions.entries()) {
+  for (const [index, direction] of pass.directions.entries()) {
     report?.(index, directions.length + 1);
     const frame = { ...draft, ...direction, spin: 0 };
     const transform = sectionTransform(frame);
@@ -106,12 +119,21 @@ function candidates(proxy: Manifold, draft: Plane, mark: Vector3, span: number, 
     const inverse = transform.clone().invert();
     const rotated = proxy.transform(transform.elements);
     try {
-      for (const sign of [1, -1]) {
-        const series = trace(rotated, local, sign * step);
-        for (let i = 1; i < series.length - 2; i++) {
+      const forward = trace(rotated, local, step, pass);
+      const backward = trace(rotated, local, -step, pass);
+      for (const [before, after] of [
+        [backward, forward],
+        [forward, backward],
+      ] as const) {
+        // A mark close to the neck can hide the shoulder on the moving side.
+        // Use the opposite trace for context, never for a candidate on this side.
+        const series = pass === nearby ? before.toReversed().concat(after) : after;
+        const start = series.length - after.length;
+        for (let i = Math.max(1, start); i < series.length - 2; i++) {
           const score = neckScore(series, i, local, step, span, draft.gap);
           if (!score) continue;
           const { centre, width, height } = series[i]!;
+          if (pass === nearby && centre.distanceTo(local) > (pass.samples / 2) * step) continue;
           const { x, y, z } = centre.clone().applyMatrix4(inverse);
           const pad = Math.max(0.45, draft.gap * 1.25);
           const plane = { ...frame, x, y, z, width: width + 2 * pad, height: height + 2 * pad };
@@ -157,28 +179,30 @@ export function smartSelect(api: CsgApi, body: Manifold, draft: Plane, report?: 
   delete search.strokes;
   const mark = new Vector3(...draft.mark);
   const best = withProxy(body, (proxy) => {
-    const ranked = candidates(proxy, search, mark, span, report);
-    report?.(directions.length, directions.length + 1);
-
-    let winner: Candidate | undefined;
-    // Bound expensive boolean work. Similar scores at distinct roots need a new pick.
+    // Both passes share the budget for rejected full-resolution cuts.
     let rejected = 0;
-    for (const candidate of ranked.slice(0, 24)) {
-      if (winner && candidate.score < winner.score * 0.9) break;
-      const p = candidate.plane;
-      if (winner) {
-        const w = winner.plane;
-        if (Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z) < Math.min(w.width, w.height)) continue;
+    for (const pass of [primary, nearby]) {
+      const ranked = candidates(proxy, search, mark, span, pass, pass === primary ? report : undefined);
+      if (pass === primary) report?.(directions.length, directions.length + 1);
+      let winner: Candidate | undefined;
+      for (const candidate of ranked.slice(0, pass.limit)) {
+        if (winner && candidate.score < winner.score * 0.9) break;
+        const p = candidate.plane;
+        if (winner) {
+          const w = winner.plane;
+          if (Math.hypot(w.x - p.x, w.y - p.y, w.z - p.z) < Math.min(w.width, w.height)) continue;
+        }
+        if (!valid(api, proxy, p)) continue;
+        if (proxy !== body && !valid(api, body, p)) {
+          if (++rejected >= 3) return winner?.plane;
+          continue;
+        }
+        if (winner) throw new Error('Several narrowings match. Mark closer to one attachment or adjust Cut plane manually.');
+        winner = candidate;
       }
-      if (!valid(api, proxy, p)) continue;
-      if (proxy !== body && !valid(api, body, p)) {
-        if (++rejected >= 3) break;
-        continue;
-      }
-      if (winner) throw new Error('Several narrowings match. Mark closer to one attachment or adjust Cut plane manually.');
-      winner = candidate;
+      if (winner) return winner.plane;
     }
-    return winner?.plane;
+    return undefined;
   });
   if (!best) throw new Error('No clear narrowing found. Mark farther along the limb or adjust Cut plane manually.');
   return { ...draft, ...best };
