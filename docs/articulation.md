@@ -13,7 +13,12 @@ This guide covers the first cut. See [multiple joints and saved projects](assemb
 
 ## Position the cut in 3D
 
-The mint fill with a white outline shows the solid inside the orange frame at the centre of the cut gap. Holes stay open. The area in mm² is an estimate from the display mesh, which can be simplified on large models. Cyan and pink show opposite sides of the plane and fade away from the frame. Only **Test cut** checks the full-resolution separation and applies saved brush corrections. **No section** means the centre plane misses the solid inside the frame. Reposition the frame or increase its width or height.
+The mint fill with a white outline shows the solid inside the orange frame at the centre of the cut gap. Holes stay open. The area in mm² is an estimate from the display mesh, which can be simplified on large models. Cyan and pink show opposite sides of the plane and fade away from the frame. The colours indicate position only. A bridge can still connect the two sides outside the frame. **Test cut** checks the split on the full-resolution solid and replays any saved brush strokes.
+
+- **No section** means the centre plane found no area inside the frame on the display mesh. Move the frame or increase its width or height.
+- **Section unavailable** means the preview calculation failed. Adjust the plane to retry. You can still run **Test cut**.
+
+### Rotate and move the plane
 
 - Drag a ring or its letter to rotate about the corresponding model axis through the frame centre. Red controls X, green Y and blue Z. **Spin X**, **Tilt Y** and **Turn Z** give the equivalent angles in degrees, applied in that order. After a compound rotation, dragging one ring can change several fields. Changing **Spin X** alone rotates the rectangle about its normal and leaves the hinge roll unchanged.
 - Drag either gold arrow to move the cut along its current normal. **−1 mm** and **+1 mm** step along the same line. When looking straight down the normal, drag vertically or use the buttons. Hold Shift while dragging for finer control. Press Escape during a drag to restore its starting position.
@@ -54,9 +59,9 @@ Choose **Ball** with **Recess socket** enabled, 0.30 mm clearance and ±8° trav
 
 The mount starts at the cut centre, with the stem normal to the cut. **Placement** adjusts the mount without moving the cut. **Stem turn** rotates around Z and **Stem tilt** around local Y, in degrees. The builder points the stem toward the moving side. **Axis roll** rotates the hinge pin about the stem. For a recessed ball the pivot lies 1.85 mm plus half the cut gap behind the mount, toward the fixed part. The preview and collision checks use this pivot.
 
-Reopen **Cut plane** to adjust a draft. The position and orientation follow the cut until you edit them. Changing a mount coordinate keeps the three coordinates together. Editing a stem angle or hinge roll keeps the orientation. The point or manual swap survives another **Test cut**. **Align mount with cut** centres the mount, follows the cut angles and resets roll to zero.
+Reopen **Cut plane** to adjust a draft. The position and orientation follow the cut until you edit them. Changing a mount coordinate keeps the three coordinates together. Editing a stem angle or hinge roll keeps the orientation. The point or manual swap survives another **Test cut**. **Align mount with cut** centres the mount, follows **Turn Z** and **Tilt Y** and resets roll to zero. **Spin X** only changes the cut frame.
 
-For an accepted joint choose **Edit cut**. This keeps its mount and axes even if they originally followed the plane. Run **Test cut**, then **Preview joint** to check and accept the change. If the mount no longer fits, adjust **Placement**, align it with the new cut or **Discard edits** to recover the previous assembly. **Reset cut** starts a fresh draft with the default plane and no mark. **Reset assembly** removes all joints in one undoable step.
+For an accepted joint choose **Edit cut**. This keeps its mount and axes even if they originally followed the plane. Run **Test cut**, then **Preview joint** to check and accept the change. If the mount no longer fits, adjust **Placement**, align it with the new cut or **Discard edits** to recover the previous assembly. **Reset cut** restores the default plane and joint settings and clears the mark, manual swap and brush strokes in the draft. **Reset assembly** removes all joints in one undoable step.
 
 The builder trims the root and adds the mating geometry described in the [printing guide](print-in-place.md). The removed volume after **Test cut** covers the box and brush corrections. Joint relief removes additional material. On brushed cuts the builder limits the initial trim to the hardware region to preserve the painted perimeter. A protrusion can restrict travel. Keep the cut centre clear, reduce travel or undo the stroke if validation fails. **Swing relief** can trim the painted edge. Inspect the finished joint before export.
 

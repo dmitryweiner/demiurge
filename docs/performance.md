@@ -1,5 +1,11 @@
 # Large mesh experiment
 
+## Live cut preview
+
+During [cut placement](articulation.md#position-the-cut-in-3d), the viewer colours the sides immediately. A separate worker caches the display mesh and reuses its rotated copy while the plane slides. It computes the clipped outline, fill and approximate area. The viewer ignores results from earlier placements. The model worker keeps the full-resolution solid for **Test cut**, Brush, joint checks and export.
+
+Run `npm run smoke -- --preview` to check the example section and controls. With the [local scarab](../README.md#testing), add `--scarab --shots` to capture the focused 2× section in `shots/leg-section.png`. The timings below predate the live section. They do not measure drag latency.
+
 ## Six-leg assembly at 2× (2026-12-18)
 
 Measured on an Apple M1 Max with 32 GB RAM, Chromium 156.0.8078.4 headless, local production build at commit `ce8c404`. These are single-run job durations from the status line. They exclude selecting the file, final painting and writing the download to disk.
@@ -26,7 +32,7 @@ Measured on the same hardware and browser before the recessed socket and multi-j
 | Construct ball joint and sample motion |      9.05 s | 86 ms                                                   |
 | Rebuild at rest, validate and export   |      9.02 s | None observed                                           |
 
-A PerformanceObserver recorded tasks of 50 ms or longer. Intervals include browser automation, camera changes and drawing. This does not measure peak memory or guarantee a frame rate on other devices. The test opens the file, cancels, checks the example survived, imports again, changes the camera, picks the surface and exercises motion and download. Only one build runs at a time. Cancel terminates the worker and keeps the previous view. The next job reloads the source if necessary.
+A PerformanceObserver recorded tasks of 50 ms or longer. Intervals include browser automation, camera changes and drawing. This does not measure peak memory or guarantee a frame rate on other devices. The test opens the file, cancels, checks the example survived, imports again, changes the camera, picks the surface and exercises motion and download. Only one model build runs at a time. Cancel terminates the model worker and keeps the previous view. The next job reloads the source if necessary.
 
 ## Findings
 
