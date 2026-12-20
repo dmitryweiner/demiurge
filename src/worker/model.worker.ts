@@ -4,11 +4,11 @@ import type { Manifold } from 'manifold-3d';
 import { initCSG } from 'maker-kit/csg/manifold';
 import { serveJobs } from 'maker-kit/worker/serve';
 import { coupon, evaluateCut, openBody, preview, sample } from '../geo/cut';
-import { isJob, type Job, type Plane, type Preview } from './protocol';
+import { isJob, type Job, type ModelResult } from './protocol';
 
 const ready = initCSG();
 let source: { id: number; body: Manifold; assembly: Assembly } | undefined;
-serveJobs<Job, Preview | Plane | ArrayBuffer>({
+serveJobs<Job, ModelResult>({
   isJob,
   async handle(job, progress) {
     if (job.kind === 'save') {
@@ -36,6 +36,7 @@ serveJobs<Job, Preview | Plane | ArrayBuffer>({
         total: mounts.length + 1,
         label: { code: i === mounts.length ? 'Preparing preview' : 'Checking joint ' + (i + 1) + ' of ' + mounts.length },
       });
+    if (job.kind === 'section') return { result: assembly.section(mounts, job.selected!, report) };
     if (job.kind === 'smart') {
       const result = assembly.suggest(mounts, job.plane, (step, total) =>
         progress({ step, total, label: { code: step === total - 1 ? 'Checking candidate cuts' : 'Searching for a narrowing' } }),

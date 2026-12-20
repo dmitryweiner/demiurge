@@ -151,6 +151,40 @@
               ><button class="btn" id="focus">Focus joint</button>
             </div>
             <p>Only sampled poses are checked. Inspect supports and gaps in your slicer.</p>
+            <button class="btn wide" id="inspect" aria-expanded="false" aria-controls="jointSection">Inspect joint section</button>
+            <section id="jointSection" aria-labelledby="sectionTitle" hidden>
+              <h2 id="sectionTitle"></h2>
+              <div class="actions" role="group" aria-label="Section plane">
+                <button class="seg-btn" id="along" aria-pressed="true">Along stem</button>
+                <button class="seg-btn" id="across" aria-pressed="false">Across stem</button>
+              </div>
+              <div id="sectionPlot">
+                <svg id="sectionDrawing" role="img">
+                  <defs>
+                    <pattern id="sectionHatch" width=".32" height=".32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width=".32" height=".32" fill="#a5b8c9" />
+                      <path d="M0 0V.32" stroke="#8599ad" stroke-width=".07" />
+                    </pattern>
+                  </defs>
+                  <path id="fixedSection" fill="url(#sectionHatch)" fill-rule="evenodd" />
+                  <path id="movingSection" fill="#45b9d9" fill-rule="evenodd" />
+                  <path d="M-6 0H6M0 -5V5" stroke="#172532" stroke-width=".03" stroke-dasharray=".21 .14" />
+                  <circle r=".11" fill="#f8fcff" stroke="#16232e" stroke-width=".05" />
+                </svg>
+                <div id="sectionKey"><span>Fixed</span><span>Moving</span><i id="sectionScale"></i>2 mm</div>
+              </div>
+              <dl id="sectionGaps" aria-live="polite">
+                <div>
+                  <dt>Nominal gap</dt>
+                  <dd id="nominalGap"></dd>
+                </div>
+                <div>
+                  <dt>3D minimum</dt>
+                  <dd id="minimumGap"></dd>
+                </div>
+              </dl>
+              <p>Full-resolution model. The closest points between these two parts may be outside this section.</p>
+            </section>
           </div>
         </section>
         <section class="card" id="actions">

@@ -17,6 +17,13 @@ export function sectionTransform(p: Plane) {
     .multiply(new Matrix4().makeRotationFromEuler(orientation(p)).transpose());
 }
 
+export function clippedSlice(api: CsgApi, scope: CsgScope, body: Manifold, centre: Vector3, width: number, height: number) {
+  const slice = scope.keep(body.slice(centre.z));
+  const local = scope.keep(slice.translate([-centre.x, -centre.y]));
+  const bounds = scope.keep(api.CrossSection.square([width, height], true));
+  return scope.keep(local.intersect(bounds));
+}
+
 /** Cache a view of the solid with the cut normal along Z for repeated slices. */
 export class SectionPreview {
   private rotation = new Matrix4();
@@ -39,10 +46,7 @@ export class SectionPreview {
     const centre = new Vector3(p.x, p.y, p.z).applyMatrix4(transform);
     const scope = new CsgScope();
     try {
-      const slice = scope.keep(this.rotated.slice(centre.z));
-      const local = scope.keep(slice.translate([-centre.x, -centre.y]));
-      const bounds = scope.keep(this.api.CrossSection.square([p.width, p.height], true));
-      const clipped = scope.keep(local.intersect(bounds));
+      const clipped = clippedSlice(this.api, scope, this.rotated, centre, p.width, p.height);
       const loops = clipped.toPolygons();
       const vertices = loops.flat();
       const outline = new Float32Array(vertices.length * 6);

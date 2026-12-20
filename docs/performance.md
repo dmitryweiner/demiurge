@@ -6,6 +6,12 @@ During [cut placement](articulation.md#position-the-cut-in-3d), the viewer colou
 
 Run `npm run smoke -- --preview` to check the example section and controls. With the [local scarab](../README.md#testing), add `--scarab --shots` to capture the 1× suggestion in `shots/smart-leg.png` and the focused 2× preset in `shots/leg-section.png`. The test drags the focused frame and restores it with Escape before checking the split. The worker timings below do not measure drag latency.
 
+## Inspecting an assembled joint
+
+[Inspect joint section](assembly.md#inspect-a-joint-section) uses the model worker's full-resolution solids. In a local Node 24 comparison on the 1× right front leg, the minimum gap at rest was 0.29828 mm between the fixed body (2,076,124 triangles) and leg (102,362 triangles). Reconstructing the solids from the display meshes (55,398 and 5,590 triangles) gave 0.21890 mm. The difference is significant relative to the nominal 0.30 mm clearance.
+
+In a production Chromium run on an Apple M1 Max with 32 GB, the mirrored 2× front pair took 406 ms to inspect with the assembly already in the worker. This covers both 12 × 10 mm sections of joint 2 and the minimum distance to the fixed body (0.2983 mm). It excludes drawing the SVG. Restoring an uncached assembly adds rebuild time. Switching planes reuses the result. Run `npm run smoke -- --preview --scarab --shots` and look for **Inspecting joint at rest** and `shots/section-scarab.png`.
+
 ## Smart select on the scarab
 
 The model worker samples the display approximation of the remaining fixed body, ranks local narrowings and checks candidate cuts against the original resolution. The search returns just the editable plane and selection settings. **Test cut** performs a fresh split with any adjustments and saved strokes, then transfers the display meshes and rims.

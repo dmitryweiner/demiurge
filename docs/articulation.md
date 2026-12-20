@@ -72,6 +72,8 @@ Open the original `scarab2.stl`, choose **Enlarge · 2×**, then **Use scarab le
 
 Choose **Ball** with **Recess socket** enabled, 0.30 mm clearance and ±8° travel. Choose **Preview joint**. Use **Focus joint** and **Isolate moving part** to see the ball and neck. Change **Angle** and **Direction** to inspect swing in different planes. **Rest pose** returns the part to its print position. To try one-axis motion, switch to **Hinge** and preview again. The cut stays in place. If the hinge does not fit, adjust **Axis roll** or select **Discard edits** to recover the accepted joint.
 
+After a successful preview, choose [Inspect joint section](assembly.md#inspect-a-joint-section) under **Motion** to compare the nominal gap and the 3D minimum at rest. This uses the full-resolution assembled parts. The coloured section used for placing a cut still shows the approximate area on the display mesh.
+
 ## Placement and checks
 
 The mount starts at the cut centre, with the stem normal to the cut. **Placement** adjusts the mount without moving the cut. **Stem turn** rotates around Z and **Stem tilt** around local Y, in degrees. The builder points the stem toward the moving side. **Axis roll** rotates the hinge pin about the stem. For a recessed ball the pivot lies 1.85 mm plus half the cut gap behind the mount, toward the fixed part. The preview and collision checks use this pivot.

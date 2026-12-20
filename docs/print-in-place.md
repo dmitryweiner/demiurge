@@ -35,6 +35,8 @@ Clearance is the gap on one side. A 0.30 mm gap adds 0.60 mm to the mating diame
 - With **Recess socket** off, the original ball has a 2 mm radius and a 0.92 mm neck radius. The socket cavity radius equals the ball radius plus clearance. The nominal shell is 1.1 mm thick before the conical opening.
 - The hinge has a 1.2 mm pin radius, a 2.9 mm outer eye radius and a 3.2 mm eye height. The pin is integral to the fork. The same clearance applies at the bore and each end of the eye.
 
+Use [Inspect joint section](assembly.md#inspect-a-joint-section) after **Preview joint** to see the opening, pin or socket and the gap on the full-resolution model at rest. Its minimum is measured over both complete parts. Inspect the sliced toolpaths separately before printing.
+
 These dimensions are fixed in this prototype. The prescribed gap is checked on faceted geometry with a 0.02 mm numerical allowance. Preview meshes can be simplified. Use the exported STL for dimensions. The checks cover geometry and sampled motion only. They cannot establish retention after printing, strength or load capacity.
 
 ## Local samples and regeneration

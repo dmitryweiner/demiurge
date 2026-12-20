@@ -1,4 +1,5 @@
 import { isClearance, matchesClearance } from '../clearance';
+import type { SimplePolygon } from 'manifold-3d';
 import type { SurfaceMesh } from 'maker-kit/3d/mesh';
 export type Mark = [number, number, number];
 export interface Stroke {
@@ -66,11 +67,24 @@ export interface Preview {
   removed: number;
   bounds: { min: number[]; max: number[] };
 }
+export const sectionWindow = { width: 12, height: 10 };
+export interface JointSlice {
+  fixed: SimplePolygon[];
+  moving: SimplePolygon[];
+}
+export interface JointSection {
+  along: JointSlice;
+  across: JointSlice;
+  minimum: number;
+  capped: boolean;
+}
+export type ModelResult = Preview | Plane | JointSection | ArrayBuffer;
+
 export interface Job {
   id: number;
   scale?: number;
   file: File | null;
-  kind: 'open' | 'smart' | 'cut' | 'export' | 'coupon' | 'limb' | 'assembly' | 'save';
+  kind: 'open' | 'smart' | 'cut' | 'export' | 'coupon' | 'limb' | 'assembly' | 'section' | 'save';
   mounts?: Mount[];
   clearance?: number;
   selected?: number;
@@ -89,6 +103,7 @@ export function isJob(value: unknown): value is Job {
       value.kind !== 'coupon' &&
       value.kind !== 'limb' &&
       value.kind !== 'assembly' &&
+      value.kind !== 'section' &&
       value.kind !== 'save') ||
     ('scale' in value && value.scale !== 1 && value.scale !== 2) ||
     !('id' in value) ||
@@ -105,6 +120,8 @@ export function isJob(value: unknown): value is Job {
     if (!isClearance(value.clearance) || !matchesClearance(mounts, value.clearance)) return false;
   } else if (value.kind === 'save') return false;
   if ('selected' in value && (typeof value.selected !== 'number' || !Number.isSafeInteger(value.selected) || value.selected < 0))
+    return false;
+  if (value.kind === 'section' && (!('selected' in value) || typeof value.selected !== 'number' || value.selected >= mounts.length))
     return false;
   if ((value.kind === 'coupon' || value.kind === 'limb') && (!('joint' in value) || value.joint === undefined)) return false;
   return isPlane(value.plane) && (value.kind !== 'smart' || !!value.plane.mark);
