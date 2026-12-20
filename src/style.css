@@ -271,3 +271,71 @@ summary {
 #projectGap {
   font-variant-numeric: tabular-nums;
 }
+
+#jointSection {
+  font-size: var(--font-small);
+  scroll-margin-block: 12px;
+}
+#jointSection .seg-btn {
+  flex: 1;
+}
+#sectionPlot {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0e161e;
+  overflow: hidden;
+}
+#sectionDrawing {
+  display: block;
+  inline-size: 100%;
+}
+#sectionKey {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #dce6ef;
+  padding-block: 9px;
+  font-size: 12px;
+}
+#sectionKey::after {
+  content: '';
+}
+#sectionKey span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-inline-start: 9px;
+}
+#sectionKey span::before {
+  content: '';
+  inline-size: 10px;
+  block-size: 10px;
+  background: #a5b8c9;
+  border-radius: 2px;
+}
+#sectionKey span + span::before {
+  background: #45b9d9;
+}
+#sectionScale {
+  flex: none;
+  margin-inline-start: auto;
+  block-size: 7px;
+  border: solid currentColor;
+  border-width: 0 1px 2px;
+}
+#sectionGaps {
+  display: flex;
+  margin: 10px 0 6px;
+}
+#sectionGaps div {
+  flex: 1;
+}
+#sectionGaps dt {
+  color: var(--muted);
+}
+#sectionGaps dd {
+  margin: 2px 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

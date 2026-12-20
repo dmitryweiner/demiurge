@@ -43,6 +43,33 @@ async function joint(page) {
   await page.click('#isolate');
   await page.click('#isolate');
 }
+async function inspect(page, axis, gap, shot) {
+  const pose = await page.inputValue('#pose_angle_n');
+  check(!(await page.isVisible('#jointSection')), 'Previous section still visible');
+  await page.click('#inspect', { timeout: 5000 });
+  await page.waitForSelector('#jointSection:visible, #result.warning', { timeout: 90000 });
+  check(await page.isVisible('#jointSection'), await page.textContent('#result'));
+  check((await page.textContent('#along')).includes(axis), 'Wrong section axis');
+  check((await page.textContent('#nominalGap')) === gap.toFixed(2) + ' mm', 'Wrong section clearance');
+  const ratio = await page
+    .locator('#sectionDrawing')
+    .evaluate((svg) => document.querySelector('#sectionScale').getBoundingClientRect().width / svg.getScreenCTM().a);
+  check(Math.abs(ratio - 2) < 0.002, 'Scale bar represents ' + ratio + ' mm');
+  const actual = parseFloat(await page.textContent('#minimumGap'));
+  check(Math.abs(actual - gap) < 0.004, 'Wrong full-resolution minimum');
+  const paths = () => page.locator('#jointSection svg path[fill-rule]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('d')));
+  const along = await paths();
+  check(along.length === 2 && along.every((d) => d?.includes('Z')), 'Missing section contours');
+  if (flags.has('shots') && shot) await page.screenshot({ path: 'shots/' + shot + '.png' });
+  await page.click('#across');
+  const across = await paths();
+  check(
+    across.every((d, i) => d?.includes('Z') && d !== along[i]),
+    'Section did not change',
+  );
+  check((await page.inputValue('#pose_angle_n')) === pose && (await page.isEnabled('#export')), 'Inspection changed the pose or export');
+  check(!(await page.isVisible('#sectionArea')), 'Cut preview leaked into assembly inspection');
+}
 await app.run(async () => {
   await app.step('Separate, export and reset the example', async () => {
     const { page, context } = await app.open();
@@ -57,8 +84,13 @@ await app.run(async () => {
     const sample = await download(page, '#coupon');
     check(sample.name === 'fit-recessed-ball-0.30mm.stl' && binaryStl(sample.bytes)?.triangles > 100, 'Invalid calibration file');
     await joint(page);
+    await inspect(page, 'stem', 0.3, 'section-ball');
     await page.getByRole('button', { name: 'Hinge', exact: true }).click();
+    check(!(await page.isVisible('#inspect')) && !(await page.isVisible('#jointSection')), 'Pending edits kept a stale section');
     await joint(page);
+    await inspect(page, 'pin', 0.3, 'section-hinge');
+    await page.click('#inspect');
+    check(!(await page.isVisible('#jointSection')), 'Inspection did not close');
     check(!(await page.isVisible('#pose_direction')), 'Hinge allows swing');
     await page.click('#play');
     await page.waitForTimeout(200);
@@ -312,7 +344,9 @@ await app.run(async () => {
     check(Number(await page.inputValue('#project_gap_n')) === 0.3, 'Calibration did not copy the gap');
     await page.keyboard.press('Escape');
     check((await project()).includes('0.25'), 'Closing calibration changed the project');
+    await inspect(page, 'stem', 0.3);
     await page.selectOption('#active', '1');
+    await inspect(page, 'stem', 0.25);
     check((await gap()) === 0.25 && (await page.isDisabled('#joint_gap_n')), 'Reopening lost the linked value');
     await applyGap(0.5);
     check(
@@ -500,6 +534,10 @@ await app.run(async () => {
       'Changing the default lost the initial split',
     );
     await page.click('#orbit');
+    await page.click('#build');
+    await page.waitForSelector('#playback:visible');
+    await inspect(page, 'stem', 0.25, 'section-phone');
+    check((await horizontalOverflow(page)) === 0, 'Phone section overflows');
     await page.click('#sheetClose');
     await page.click('#sheetOpen');
     await context.close();
@@ -531,6 +569,12 @@ await app.run(async () => {
       await page.uncheck('#joint_customGap');
       await page.click('#undo');
       check(Number(await page.inputValue('#joint_gap_n')) === 0.25, 'Undo lost initial split or default');
+      await page.click('#build');
+      await page.waitForSelector('#playback:visible');
+      await inspect(page, 'stem', 0.25);
+      await page.click('#recut');
+      await page.click('#cut');
+      await page.waitForSelector('#addPatch:visible');
       await page.click('#addPatch');
       const canvas = page.locator('#canvas');
       await canvas.click({ position: await canvas.evaluate((e) => ({ x: e.clientWidth / 2 - 3, y: e.clientHeight / 2 - 14 })) });
@@ -674,6 +718,9 @@ await app.run(async () => {
       await page.press('#pose_angle_n', 'Enter');
       await page.selectOption('#active', '1');
       check((await page.inputValue('#pose_angle_n')) === '-5', 'Pose lost on selection');
+      await inspect(page, 'stem', 0.3, 'section-scarab');
+      await report();
+      await page.click('#inspect');
       await page.click('#top');
       if (flags.has('shots')) await page.screenshot({ path: 'shots/front-pair.png' });
       const file = await download(page, '#export', { timeout: 90000 });

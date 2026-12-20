@@ -40,6 +40,19 @@ Choose **Project clearance** under the model name. The button shows the current 
 
 On a 25 × 10 × 10 mm solid bar centred at the origin, set cut X to 4.8 mm, choose **Test cut**, enable **Custom clearance** at 0.30 mm and preview the recessed ball at ±8°. Choose **Mirror across X**. On the new joint, clear **Custom clearance** and preview. Apply a project clearance of 0.25 mm. Joint 1 stays at 0.30 mm and joint 2 follows 0.25 mm. Save and reopen the project to inspect both settings. On this bar, applying 0.50 mm would interfere with joint 1. The change is rejected and you can still export the last accepted pair.
 
+## Inspect a joint section
+
+After **Preview joint**, select a joint and choose **Inspect joint section** under **Motion**. If playback is running, stop it first. The panel shows a 12 × 10 mm window centred on the pivot at rest. The 3D view keeps its current pose, isolation and camera. Grey hatching marks the fixed body, blue marks the selected moving part and the dark background shows open space. Use the 2 mm scale bar for size.
+
+- **Ball** — **Along stem** shows the ball, the opening in the socket and the stem. **Across stem** looks through the ball centre perpendicular to the stem. A recessed ball uses its actual pivot inside the fixed body.
+- **Hinge** — **Along pin** shows the pin, eye and end gaps. **Across pin** shows the annular gap between pin and bore. Both sections follow the hinge roll.
+
+**Nominal gap** is the selected joint's one-sided clearance, including a custom override. **3D minimum** is the shortest distance at rest between the complete fixed body and that moving part on the full-resolution faceted model. It can occur outside the drawing. The other moving parts are excluded. A ≥ sign means the distance reached the search limit. The drawing and values cannot establish print fit or clearance during motion.
+
+Try **Example** → **Test cut** → **Preview joint** at 0.30 mm. Move the angle to 7° and inspect the resting ball. The minimum is about 0.2983 mm. Switch to **Hinge**, preview again and inspect the pin. Expect about 0.2996 mm. Small differences from nominal reflect the faceted surfaces. On the [mixed pair](#try-two-different-clearances), inspect each joint separately to see its own gap.
+
+The two views are computed together on demand. Switching planes needs no rebuild. Choose **Hide joint section** to close. Changing the selection or editing the design closes the previous section. Preview or discard pending edits to inspect again. If the calculation is cancelled, request the section again. Inspection does not edit the project or change the exported STL.
+
 ## Collision checks
 
 The worker checks rest gaps and half and full travel in both directions for hinges and eight directions for balls. It skips part pairs with disjoint conservative motion bounds. For other pairs it checks combinations of the sampled poses, including rest. When adding a new part it checks previous attachments against the remaining fixed body. These are discrete tests. Contacts between sampled angles, arbitrary twist and print tolerances can still affect movement.

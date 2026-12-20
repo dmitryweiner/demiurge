@@ -10,5 +10,9 @@ Start with the [implementation checkpoint](plans/PLAN-MAIN.md#implementation-che
 
 ## Scripts
 
-- `scripts/smoke.mjs` runs the Chromium checks. Use `npm run smoke -- --preview --scarab` for four surface picks, ambiguity recovery, mirrored export and clearance changes with the local STL. See [testing](README.md#testing) for other flags.
+- `scripts/smoke.mjs` runs the Chromium checks. Use `npm run smoke -- --preview --scarab` for four surface picks, ambiguity recovery, joint sections, mirrored export and clearance changes with the local STL. See [testing](README.md#testing) for other flags.
 - `scripts/icons.mjs` regenerates PWA icons from `public/icon.svg` with `npm run icons`.
+
+## Geometry timings
+
+- [Inspecting a joint](docs/performance.md#inspecting-an-assembled-joint) on the cached 2× scarab front pair took 406 ms in Chromium on an M1 Max for two sections and a 3D gap measurement. Keep full-resolution inspection on demand in the model worker.

@@ -1,3 +1,4 @@
+import { setupJointSection } from './joint-section';
 import { defaultClearance, linkedJoint, withClearance, type Design } from './clearance';
 import { setupClearance } from './clearance-controls';
 import { play, type Angles } from './playback';
@@ -19,12 +20,12 @@ import { scarabPlane, scarabMounts } from './geo/scarab';
 import { pivotFrame, pose } from './geo/motion';
 import { slidePlane } from './geo/plane';
 import { History } from 'maker-kit/core/history';
-import { mirror, type Mount, type Joint, type Job, type Plane, type Preview } from './worker/protocol';
+import { mirror, type Mount, type Joint, type Job, type ModelResult, type Plane, type Preview } from './worker/protocol';
 import { assemblyView } from './view';
 import { brushControls } from './brush-controls';
 import { registerServiceWorker } from './pwa';
 
-const client = new WorkerClient<Job, Preview | Plane | ArrayBuffer>(
+const client = new WorkerClient<Job, ModelResult>(
   moduleWorker(() => new Worker(new URL('./worker/model.worker.ts', import.meta.url), { type: 'module' })),
   { lane: () => 'model', kept: (j) => j.kind === 'export' },
 );
@@ -160,6 +161,9 @@ const controls = renderControls<Plane, Unit>(
   ],
   { read: () => plane, change: edit, idPrefix: 'plane', t: (k: KitKey | Unit, params) => format(words[k], params, 'en') },
 );
+const inspection = setupJointSection(() => {
+  if (selected >= 0 && built && !dirty) void run('section');
+});
 const syncClearance = setupClearance(
   () => edits.state,
   () => joint.gap,
@@ -294,6 +298,7 @@ function showAssembly(index: number) {
 }
 function sync() {
   const editing = selected >= 0;
+  inspection.sync(built);
   syncClearance(busy || !source, edits.state.mounts.length > 0 && (!editing || dirty));
   text('assembly').hidden = !editing;
   text('assembly').inert = busy || dirty;
@@ -408,6 +413,7 @@ function defaults(model: Preview): Plane {
 }
 const labels = {
   assembly: 'Checking assembly and joint travel',
+  section: 'Inspecting joint at rest',
   save: 'Packing project',
   coupon: 'Building fit sample',
   limb: 'Preparing moving part and socket',
@@ -481,6 +487,8 @@ async function run(
           data,
           'model/stl',
         );
+    } else if ('along' in data) {
+      inspection.show(data, selected, joint.type === 'ball' ? 'stem' : 'pin', joint.gap);
     } else if ('width' in data) {
       suggestions.commit({ plane, joint, placed });
       joint = { ...joint, swap: false };

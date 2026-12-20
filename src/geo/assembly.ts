@@ -1,7 +1,8 @@
 import type { Manifold } from 'manifold-3d';
-import { Box3, Vector3 } from 'three';
+import { Box3, Matrix4, Vector3 } from 'three';
 import { CsgScope, type CsgApi } from 'maker-kit/csg/manifold';
-import type { Mount, Plane, Preview } from '../worker/protocol';
+import { sectionWindow, type JointSection, type Mount, type Plane, type Preview } from '../worker/protocol';
+import { clippedSlice } from './section';
 import { preview, separate, writeSolid } from './cut';
 import { smartSelect, type SearchProgress } from './smart';
 import { cutRims } from './brush';
@@ -134,6 +135,31 @@ export class Assembly {
     } finally {
       all.delete();
     }
+  }
+  /** Inspect the accepted pair at rest, including any later changes to the fixed body. */
+  section(mounts: Mount[], index: number, report?: (i: number) => void): JointSection {
+    if (!mounts[index]) throw new Error('Select an accepted joint to inspect.');
+    this.prepare(mounts, report);
+    const part = this.parts[index]!;
+    const local = basis(part).invert();
+    const { width, height } = sectionWindow;
+    const contours = (body: Manifold, transform: Matrix4) => {
+      const scope = new CsgScope();
+      try {
+        const rotated = scope.keep(body.transform(transform.elements));
+        return clippedSlice(this.api, scope, rotated, new Vector3(), width, height).toPolygons();
+      } finally {
+        scope.dispose();
+      }
+    };
+    const pair = (transform: Matrix4) => ({ fixed: contours(this.fixed, transform), moving: contours(part.body, transform) });
+    // Local X follows the stem and Z follows the pin. Both longitudinal views use XZ.
+    const along = new Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1).multiply(local);
+    const across =
+      part.mount.joint.type === 'hinge' ? local : new Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1).multiply(local);
+    const limit = part.mount.joint.gap + 0.1;
+    const minimum = this.fixed.minGap(part.body, limit);
+    return { along: pair(along), across: pair(across), minimum, capped: minimum >= limit };
   }
   suggest(mounts: Mount[], plane: Plane, report?: SearchProgress): Plane {
     this.prepare(mounts);
