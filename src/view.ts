@@ -18,7 +18,7 @@ export function assemblyView(
   const viewer = createViewer(canvas);
   if (!viewer) return null;
   const solid = new THREE.MeshStandardMaterial({ color: 0xc6d3de, roughness: 0.65 });
-  const handles = planeHandles(viewer, edit);
+  const handles = planeHandles(viewer, canvas, edit, click);
   const section = sectionView(viewer, solid);
   let fixed: Preview['parts'][number] | undefined;
   const accent = new THREE.MeshStandardMaterial({ color: 0x45b9d9, roughness: 0.6 });
@@ -78,16 +78,19 @@ export function assemblyView(
     if (hit && hit.object.visible) return { point: viewer.model.worldToLocal(hit.point), index: parts.children.indexOf(hit.object) - 1 };
     return undefined;
   }
+  function click(e: PointerEvent) {
+    const hit = pick(e);
+    if (hit) place(hit.point, hit.index);
+  }
   const brush = brushGesture(canvas, viewer, pick, paint, warn);
   let start: THREE.Vector2 | undefined;
   canvas.addEventListener('pointerdown', (e) => {
     start = e.button === 0 ? new THREE.Vector2(e.clientX, e.clientY) : undefined;
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (!start || start.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) return;
+    const down = start;
     start = undefined;
-    const hit = pick(e);
-    if (hit) place(hit.point, hit.index);
+    if (down && down.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) <= 4) click(e);
   });
   let full: Preview['bounds'];
   let cutFocused = false;

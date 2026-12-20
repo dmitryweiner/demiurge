@@ -1,13 +1,14 @@
 import { Matrix4, Vector2, Vector3 } from 'three';
 import { el } from 'maker-kit/ui/dom';
 import type { Viewer } from 'maker-kit/3d/viewer';
-import { axes, normal, rotatePlane, slidePlane } from './geo/plane';
+import { axes, frameDrag, normal, rotatePlane, slidePlane } from './geo/plane';
 import type { Plane } from './worker/protocol';
 
 interface Drag {
   pointer: number;
-  target: SVGGElement;
+  target: SVGGElement | HTMLCanvasElement;
   original: Plane;
+  moved: boolean;
   update: (point: Vector2, fine: boolean) => void;
 }
 
@@ -30,7 +31,7 @@ function ringDrag(start: Vector2, centre: Vector2, u: Vector2, v: Vector2) {
 }
 
 /** The overlay and its hit targets use CSS pixels, independent of zoom and device pixel ratio. */
-export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
+export function planeHandles(viewer: Viewer, canvas: HTMLCanvasElement, edit: (plane: Plane) => void, click: (e: PointerEvent) => void) {
   const svg = el('cutHandles', SVGSVGElement);
   const slide = el('slideHandle', SVGGElement);
   const feedback = el('handleValue', HTMLElement);
@@ -53,9 +54,15 @@ export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
   const centre = new Vector2(),
     slideDirection = new Vector2();
   const view = new Matrix4();
+  const projection = new Matrix4();
+  function grab(point: Vector2) {
+    if (!plane || svg.style.visibility === 'hidden') return undefined;
+    return frameDrag(plane, view, projection, point, svg.clientWidth, svg.clientHeight);
+  }
   viewer.onFrame((camera) => {
     if (!plane) return;
     const { clientWidth: w, clientHeight: h } = svg;
+    projection.copy(camera.projectionMatrix);
     view.multiplyMatrices(camera.matrixWorldInverse, viewer.model.matrixWorld);
     const origin = new Vector3(plane.x, plane.y, plane.z).applyMatrix4(view);
     if (origin.z >= -camera.near || !h) {
@@ -128,23 +135,44 @@ export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
     feedback.hidden = true;
     if (cancel && plane) edit(original);
   }
-  function bind(target: SVGGElement, ring?: (typeof rings)[number]) {
-    target.addEventListener('pointerdown', (e) => {
+  function bind(target: SVGGElement | HTMLCanvasElement, ring?: (typeof rings)[number]) {
+    const listen = (
+      type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'lostpointercapture',
+      action: (e: PointerEvent) => void,
+    ) => {
+      if (target instanceof HTMLCanvasElement) target.addEventListener(type, action, true);
+      else target.addEventListener(type, action);
+    };
+    listen('pointerdown', (e) => {
       if (!plane || drag || e.button !== 0) return;
+      const start = pointer(e, svg);
+      const move = target === canvas && e.pointerType !== 'touch' && grab(start);
+      if (target === canvas) {
+        if (!move) return;
+        // Capture before OrbitControls receives the initial press.
+        e.stopImmediatePropagation();
+      }
       e.preventDefault();
       target.setPointerCapture(e.pointerId);
       target.classList.add('dragging');
       const original = plane;
-      const start = pointer(e, svg);
       const dir = slideDirection.clone();
       const angle = ring && ringDrag(start, centre.clone(), ring.u.clone(), ring.v.clone());
       drag = {
         pointer: e.pointerId,
         target,
         original,
-        update: (point, fine) => {
+        moved: false,
+        update(point, fine) {
+          if (move && !this.moved && point.distanceTo(start) <= 4) return;
+          this.moved = true;
           const factor = fine ? 0.2 : 1;
-          if (ring && angle) {
+          if (move) {
+            const delta = point.sub(start);
+            const next = move(delta.multiplyScalar(factor), limit);
+            edit(next);
+            feedback.textContent = [next.x, next.y, next.z].map((v) => v.toFixed(2)).join(', ') + ' mm';
+          } else if (ring && angle) {
             const raw = angle(point);
             const delta = Math.round(((Math.atan2(Math.sin(raw), Math.cos(raw)) * 180) / Math.PI) * factor * 10) / 10;
             edit(rotatePlane(original, ring.axis, delta));
@@ -160,16 +188,22 @@ export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
         },
       };
     });
-    target.addEventListener('pointermove', (e) => {
+    listen('pointermove', (e) => {
       if (drag?.pointer === e.pointerId) drag.update(pointer(e, svg), e.shiftKey);
+      else if (target === canvas && plane && !drag && !e.buttons && e.pointerType !== 'touch')
+        canvas.classList.toggle('overFrame', !!grab(pointer(e, svg)));
     });
-    target.addEventListener('pointerup', (e) => {
-      if (drag?.pointer === e.pointerId) end(false);
+    listen('pointerup', (e) => {
+      if (drag?.pointer !== e.pointerId) return;
+      if (target === canvas) e.stopImmediatePropagation();
+      const place = target === canvas && !drag.moved;
+      end(false);
+      if (place) click(e);
     });
-    target.addEventListener('pointercancel', (e) => {
+    listen('pointercancel', (e) => {
       if (drag?.pointer === e.pointerId) end(true);
     });
-    target.addEventListener('lostpointercapture', (e) => {
+    listen('lostpointercapture', (e) => {
       if (drag?.pointer === e.pointerId) end(true);
     });
   }
@@ -178,6 +212,7 @@ export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
     bind(ring.tab, ring);
   }
   bind(slide);
+  bind(canvas);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') end(true);
   });
@@ -185,7 +220,10 @@ export function planeHandles(viewer: Viewer, edit: (plane: Plane) => void) {
   return (next: Plane | undefined, bound: number) => {
     plane = next;
     limit = bound;
-    if (!plane) end(false);
+    if (!plane) {
+      end(false);
+      canvas.classList.remove('overFrame');
+    }
     svg.style.display = plane ? 'block' : 'none';
   };
 }

@@ -130,8 +130,15 @@ summary {
   color: #ff926e;
   border-color: currentColor;
 }
+/* OrbitControls sets the default canvas cursor inline. */
 #canvas.marking {
-  cursor: crosshair;
+  cursor: crosshair !important;
+}
+#canvas.overFrame {
+  cursor: grab !important;
+}
+#canvas.dragging {
+  cursor: grabbing !important;
 }
 #align {
   margin-block-start: 8px;

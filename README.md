@@ -4,7 +4,7 @@
 
 Demiurge adds independent print-in-place ball joints and hinges to a closed STL. It runs entirely in the browser. See the [implementation checkpoint and next increment](plans/PLAN-MAIN.md#implementation-checkpoint) for current scope, print results and open work.
 
-Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. Choose **Example** to try the built-in link without an STL. Switch to **Top**, choose [Smart select](docs/articulation.md#smart-select) and click the outer rim of the smaller right ring to suggest a cut across the bridge. [Position the cut in 3D](docs/articulation.md#position-the-cut-in-3d) with the three rotation rings and gold arrows. The coloured section shows where the plane crosses the model. Choose **Test cut** to check the split and enable Brush.
+Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by Vite. Choose **Example** to try the built-in link without an STL. Switch to **Top**, choose [Smart select](docs/articulation.md#smart-select) and click the outer rim of the smaller right ring to suggest a cut across the bridge. [Position the cut in 3D](docs/articulation.md#position-the-cut-in-3d) by dragging the orange frame with the mouse. Drag outside the frame and handles to orbit. The coloured section shows where the plane crosses the model. Choose **Test cut** to check the split and enable Brush.
 
 For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. Use **Open project** to resume a saved `.demiurge` assembly.
 
@@ -23,7 +23,7 @@ STL files, saved projects, print exports and screenshots stay local. The hosted 
 
 Run `npm run check` for type checking, lint, formatting and unit tests. Install the matching Chromium with `npx playwright install chromium` for browser tests. Use `npm run smoke` for development and `npm run smoke -- --preview` for a production build and offline check. The production service worker caches the app and WASM after the first online visit. It does not save the current project.
 
-The standard suite uses small fixtures. The browser tests cover the section area, rotation rings, movement along the cut normal, surface marks, Smart select, Brush and reopening saved cuts. For large-model checks, place the original `scarab2.stl` at the repository root. Run the following separately to limit peak memory. Omit `--shots` if screenshots are unnecessary.
+The standard suite uses small fixtures. The browser tests cover the section area, frame dragging, rotation rings, movement along the cut normal, surface marks, Smart select, Brush and reopening saved cuts. For large-model checks, place the original `scarab2.stl` at the repository root. Run the following separately to limit peak memory. Omit `--shots` if screenshots are unnecessary.
 
 | Command                                            | Coverage                                                                                                      |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |

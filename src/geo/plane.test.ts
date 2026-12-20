@@ -1,7 +1,7 @@
 import { it, expect, beforeAll } from 'vitest';
-import { Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three';
 import { initCSG, type CsgApi } from 'maker-kit/csg/manifold';
-import { axes, normal, planeFrame, rotatePlane, slidePlane } from './plane';
+import { axes, frameDrag, normal, planeFrame, rotatePlane, slidePlane } from './plane';
 import { SectionPreview } from './section';
 import { evaluateCut, sample } from './cut';
 import { isPlane, mirror, type Mount, type Plane } from '../worker/protocol';
@@ -58,6 +58,39 @@ it('rotates around model axes and travels along the new normal only', () => {
   expect(local.distanceTo(new Vector3(-5, 0, 0))).toBeLessThan(1e-8);
   expect(normal(p).distanceTo(normal({ ...p, spin: 65 }))).toBeLessThan(1e-8);
   expect(slidePlane(p, 100, 10).x).toBeCloseTo(10);
+});
+it('keeps an off-centre grab under the cursor on a rotated cut in a shifted perspective view', () => {
+  const camera = new PerspectiveCamera(40, 1.5, 1, 500);
+  camera.setViewOffset(900, 600, 0, 80, 900, 600);
+  camera.position.set(55, -32, 47);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const p: Plane = { ...plane, x: 4, y: -3, z: 1, turn: -30, tilt: -20, spin: 23, mark: [8, 2, 1] };
+  const project = (point: Vector3) => {
+    const ndc = point.project(camera);
+    return new Vector2((1 + ndc.x) * 450, (1 - ndc.y) * 300);
+  };
+  const grab = (cut: Plane) => project(new Vector3(cut.gap / 2, 8, -5).applyMatrix4(planeFrame(cut)));
+  const start = grab(p);
+  const move = frameDrag(p, camera.matrixWorldInverse, camera.projectionMatrix, start, 900, 600)!;
+  const delta = new Vector2(-45, 67);
+  const next = move(delta, 100);
+  expect(grab(next).distanceTo(start.clone().add(delta))).toBeLessThan(1e-7);
+  expect(next).toEqual({ ...p, x: next.x, y: next.y, z: next.z });
+  expect(move(new Vector2(), 100)).toEqual(p);
+  const outside = project(new Vector3(0, 14, 0).applyMatrix4(planeFrame(p)));
+  expect(frameDrag(p, camera.matrixWorldInverse, camera.projectionMatrix, outside, 900, 600)).toBeUndefined();
+});
+
+it('picks a thin edge within three pixels and stops at the first coordinate limit', () => {
+  const projection = new PerspectiveCamera(40, 1, 1, 500).projectionMatrix;
+  const view = new Matrix4().makeTranslation(0, 0, -100);
+  const move = frameDrag(plane, view, projection, new Vector2(302, 300), 600, 600)!;
+  const result = move(new Vector2(200, -100), 10);
+  expect(result.x).toBeCloseTo(10);
+  expect(result.y).toBeCloseTo(5);
+  expect(result.z).toBeCloseTo(0);
+  expect(frameDrag(plane, view, projection, new Vector2(306, 300), 600, 600)).toBeUndefined();
 });
 it('uses the same frame for a compound cut, clipped preview and mark', () => {
   const p = { ...plane, x: 3, y: 5, z: -2, spin: 47, tilt: -22, turn: 38, width: 15, height: 8 };

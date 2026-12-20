@@ -80,6 +80,51 @@ await app.run(async () => {
     check(await page.isDisabled('#export'), 'Stale export');
     await context.close();
   });
+  await app.step('Drag the cut frame in the view, cancel and orbit outside it', async () => {
+    const { page, context } = await app.open();
+    await ready(page);
+    await page.click('#side');
+    await page.waitForFunction(() => document.querySelector('#slideHandle').getAttribute('transform')?.includes('rotate(270)'));
+    await section(page, '98 mm²');
+    const canvas = await page.locator('#canvas').boundingBox();
+    const x = canvas.x + canvas.width / 2;
+    const y = canvas.y + canvas.height / 2;
+    const value = async (field) => Number(await page.inputValue('#plane_' + field + '_n'));
+    const dragFrame = async (cancel, fine = false) => {
+      await page.mouse.move(x + 24, y - 12);
+      check(await page.locator('#canvas').evaluate((c) => getComputedStyle(c).cursor === 'grab'), 'Frame missed the pointer');
+      if (fine) await page.keyboard.down('Shift');
+      await page.mouse.down();
+      await page.mouse.move(x + 84, y - 42, { steps: 6 });
+      check(await page.isVisible('#handleValue'), 'Frame drag did not capture the mouse');
+      if (cancel) await page.keyboard.press('Escape');
+      await page.mouse.up();
+      if (fine) await page.keyboard.up('Shift');
+    };
+    await dragFrame(true);
+    check((await value('y')) === 0 && (await value('z')) === 0, 'Escape did not return the frame');
+    await dragFrame(false, true);
+    const fine = await value('y');
+    await page.click('#reset');
+    await dragFrame(false);
+    const dy = await value('y');
+    const dz = await value('z');
+    check(dy > 5 && Math.abs(dy - 2 * dz) < 0.2 && Math.abs(dy - 5 * fine) < 0.4, 'Wrong frame translation or Shift precision');
+    check((await value('x')) === -2 && (await value('turn')) === 0 && (await value('tilt')) === 0, 'Drag changed depth or orientation');
+    await page.waitForFunction(() => {
+      const area = document.querySelector('#sectionArea').textContent;
+      return area.includes('mm²') && !area.includes('98 mm²');
+    });
+    const ring = page.locator('#ringX .arc');
+    const before = await ring.getAttribute('d');
+    await page.mouse.move(x - 220, y + 100);
+    await page.mouse.down();
+    await page.mouse.move(x - 120, y + 60, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForFunction((path) => document.querySelector('#ringX .arc').getAttribute('d') !== path, before);
+    check((await value('y')) === dy && (await value('z')) === dz, 'Orbit moved the cut');
+    await context.close();
+  });
   await app.step('Rotate all three handles and slide the bounded section along its normal', async () => {
     const { page, context } = await app.open();
     await ready(page);
@@ -466,6 +511,17 @@ await app.run(async () => {
       await section(page, 'mm²');
       await page.click('#focusCut');
       if (flags.has('shots')) await page.screenshot({ path: 'shots/leg-section.png' });
+      const box = await canvas.boundingBox();
+      const x = box.x + box.width / 2,
+        y = box.y + box.height / 2;
+      const initial = await page.inputValue('#plane_x_n');
+      await page.mouse.move(x + 6, y + 3);
+      await page.mouse.down();
+      await page.mouse.move(x + 46, y - 37, { steps: 6 });
+      check((await page.isVisible('#handleValue')) && (await page.inputValue('#plane_x_n')) !== initial, 'Focused frame did not move');
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      check((await page.inputValue('#plane_x_n')) === initial, 'Focused cut was not restored');
       await page.click('#cut');
       await page.click('#iso');
       await separated(page);
