@@ -20,7 +20,9 @@ This guide covers the first cut. See [multiple joints and saved projects](assemb
 
 For a limb, click a broad surface on the moving side of the desired narrowing. The search starts with 13 orientations on the current fixed body. It favours a nearby narrow bridge or a straight stem meeting a wider body. If it finds no usable cut and has checks left, it tries 12 more angles close to the mark. This second pass looks on both sides of the mark so it can recognise a short neck even when you click close to it. The worker checks the proposed frame on the full-resolution solid before showing it. It keeps the cut gap and resets frame spin to zero. Existing strokes stay at their original coordinates until **Test cut** replays them. An independently positioned mount and its axes keep their settings.
 
-A search can miss a curved or very short neck, find a different narrowing along the limb or reject a cut that would move more than 80% of the remaining volume. A uniform bar may have no usable narrowing. If there are competing choices or no clear candidate, the draft stays unchanged. Try another point closer to the intended attachment or place the frame manually. **Cancel** stops a running search. A proposed split does not establish room for a joint or predict how it will print.
+**Several narrowings match** means two distinct cuts passed the checks with similar scores. This can happen even on one limb when it widens between two nearby narrowings. The draft stays unchanged. If the cyan mark is visible, choose **Move mark** and click closer to the intended attachment, then choose **Smart select**. Without a mark, choose **Smart select** and click again. You can also place the frame manually.
+
+A search can miss a curved or very short neck, find a different narrowing along the limb or reject a cut that would move more than 80% of the remaining volume. A uniform bar may have no usable narrowing. When no clear candidate is found, the draft stays unchanged. **Cancel** stops a running search. A proposed split does not establish room for a joint or predict how it will print.
 
 ## Position the cut in 3D
 

@@ -55,6 +55,24 @@ it('rejects equally strong necks on opposite sides of a marked hub', () => {
   expect(marked).toEqual(original);
 });
 
+function twoNecks(ridge: number) {
+  // Two 2 mm long, 5 × 5 mm necks on one branch, separated by a 2 mm collar.
+  return scope.keep(api.Manifold.union([box(-33, 0, 60, 12, 12), box(0, 0, 8, 5, 5), box(0, 0, 2, ridge, 5), box(9, 0, 12, 12, 12)]));
+}
+
+it.each([5.25, 12])('keeps the draft for two nearby necks separated by a %f mm wide collar', (ridge) => {
+  const body = twoNecks(ridge);
+  const marked: Plane = { ...draft, mark: [10, 0, 6], strokes: [{ grow: 1, radius: 1, points: [[2, 0, 2.5]] }] };
+  const original = structuredClone(marked);
+  expect(() => smartSelect(api, body, marked)).toThrow(/Several narrowings/);
+  expect(marked).toEqual(original);
+});
+
+it('treats a small ripple along one neck as a single choice', () => {
+  const plane = smartSelect(api, twoNecks(5.15), { ...draft, mark: [10, 0, 6] });
+  expect(Math.abs(plane.x)).toBeLessThan(3);
+});
+
 it('follows a bent root away from the model axes', () => {
   const ball = (x: number, y: number, r: number) => scope.keep(scope.keep(api.Manifold.sphere(r, 32)).translate(x, y, 0));
   const raw = scope.keep(
