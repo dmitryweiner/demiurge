@@ -8,7 +8,7 @@ Use Node 24 and run `npm ci`, then `npm run dev`. Open the local URL printed by 
 
 Choose [Project clearance](docs/assembly.md#project-clearance) under the model name to set the joint gap for the assembly. Enable **Custom clearance** on a joint to keep its own value. After **Preview joint**, choose [Inspect joint section](docs/assembly.md#inspect-a-joint-section) under **Motion** to see the ball or hinge at rest. The initial 0.30 mm is a trial setting. [Print a fit sample](docs/print-in-place.md#try-a-small-sample) before committing to a full build.
 
-For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. To resume later, choose **Save project** after a successful joint preview and reopen the `.demiurge` file with **Open project**. Unsaved drafts are lost on reload.
+For the [six-leg scarab](docs/assembly.md#try-the-six-leg-scarab), choose **Open STL**, select the local **scarab2.stl**, choose **Enlarge · 2×** and **Build all six legs**, then **Play motion**. To resume later, choose **Save project** after a successful joint preview and reopen the `.demiurge` file with **Open project**. Unsaved drafts are lost on reload.
 
 - [Multiple joints, the six-leg scarab and saved projects](docs/assembly.md)
 - [Smart select, manual marks, refining the cut with Brush and inspecting motion](docs/articulation.md)
@@ -17,7 +17,7 @@ For the scarab, choose **Open STL**, select the local **scarab2.stl**, choose **
 
 ## Publishing a milestone
 
-Push the milestone to `main`. GitHub Actions runs the checks, builds the production app and tests it in Chromium, including offline use. On success, GitHub Pages publishes only `dist/` at the link above. Pull requests run the checks without deploying. To redeploy, run **CI and Pages** on `main` from the Actions tab.
+Merge feature pull requests into `main`. Documentation-only updates can go directly to `main`. GitHub Actions runs the checks, builds the production app and tests it in Chromium, including offline use. On success, GitHub Pages publishes only `dist/` at the link above. Pull requests run the checks without deploying. To redeploy, run **CI and Pages** on `main` from the Actions tab.
 
 STL files, saved projects, print exports and screenshots stay local. The hosted app processes models in the browser. To use the scarab preset, open your own copy of `scarab2.stl`.
 

@@ -2,10 +2,12 @@
 
 ## Try the six-leg scarab
 
+To resume the archived 2× design in the original workspace, choose **Open project** and select `exports/scarab2-2x-six-legs.demiurge`. It includes the original STL and opens at rest with all six joints linked to the 0.30 mm project clearance. Use the matching assembly STL in a slicer. **Open STL** accepts a single solid only. To rebuild from the source, follow the steps below.
+
 1. Choose **Open STL** and select the original `scarab2.stl`. The preset buttons appear for this filename and 2,180,630 triangles. Renaming or remeshing the file can hide them. Choose **Enlarge · 2×** for a 120 × 211.6 × 63.4 mm assembly, or keep the original 60 × 105.8 × 31.7 mm model. The joint diameter and running clearance stay fixed.
 2. If you already have joints, save the project and choose **Reset assembly** to clear them. Choose **Build all six legs** to apply the preset for the supplied mesh. The model has several connections between the shell and the roots, so the preset cuts farther along the middle and rear legs where each separates with one bounded cut. The two scales have different middle-leg placements. All six joints use a 4 mm ball, the [project clearance](#project-clearance) and a 0.30 mm cut gap. The results below use the initial 0.30 mm clearance. The middle and rear pairs use **Swing relief**.
 3. Watch the progress indicator as the worker builds and checks each attachment. Use **Bottom** for an unobstructed view of the legs. **Play motion** sweeps all joints through their selected ranges in alternating directions. This is a kinematic inspection, with no walking or ground-contact model.
-4. Select a moving part in the view or use the joint list. Blue marks the active part. The remaining moving parts are amber. Set an angle and direction, switch legs and move another one. The first leg keeps its pose. Stop playback to restore the inspection poses. **Rest all** resets them.
+4. Select a moving part in the view or use the joint list. Blue marks the active part. The remaining moving parts are amber. Set **Angle** to tilt a leg and **Direction** to choose the plane of the swing. Direction has no visible effect at zero angle. The leg cannot yet twist about its own stem. Switch legs and move another one. The first leg keeps its pose. Stop playback to restore the inspection poses. **Rest all** resets them.
 5. **Download assembly · STL** exports the complete geometry at rest. Keep the seven shells in one object at 100% in the slicer. For a smaller trial, select the middle or rear joint and choose **Download moving part + socket · STL**.
 
 | Pair   | Joint numbers | Swing | 1× core overlap | 2× core overlap |
